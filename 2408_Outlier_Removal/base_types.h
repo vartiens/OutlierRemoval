@@ -1,0 +1,222 @@
+#pragma once
+
+#include <cmath>
+#include <iostream>
+#include <limits>
+#include <numeric>
+#include <vector>
+#include <algorithm>
+#include <queue>
+
+constexpr float PI = 3.1415927f;
+
+constexpr float PI_MUL_2 = 2.0f * PI;
+constexpr float PI_MUL_4 = 4.0f * PI;
+
+constexpr float PI_DIV_2 = 0.5f * PI;
+constexpr float PI_DIV_4 = 0.25f * PI;
+
+constexpr float PI_INV = 1.0f / PI;
+constexpr float PI_MUL_2_INV = 1.0f / PI_MUL_2;
+constexpr float PI_MUL_4_INV = 1.0f / PI_MUL_4;
+
+constexpr float RAY_EPS = 1e-5f;
+
+inline float rad2deg(float rad) { return 180.0f * rad / PI; }
+inline float deg2rad(float deg) { return deg / 180.0f * PI; }
+
+template <typename T>
+struct Vec2 {
+    T v[2];
+
+    Vec2() { v[0] = v[1] = 0; }
+    Vec2(T x) { v[0] = v[1] = x; }
+    Vec2(T x, T y) {
+        v[0] = x;
+        v[1] = y;
+    }
+
+    T operator[](int i) const { return v[i]; }
+    T& operator[](int i) { return v[i]; }
+
+    Vec2 operator-() const { return Vec2(-v[0], -v[1]); }
+
+    Vec2& operator+=(const Vec2& v) {
+        for (int i = 0; i < 2; ++i) {
+            this->v[i] += v[i];
+        }
+        return *this;
+    }
+    Vec2& operator*=(const Vec2& v) {
+        for (int i = 0; i < 2; ++i) {
+            this->v[i] *= v[i];
+        }
+        return *this;
+    }
+    Vec2& operator/=(const Vec2& v) {
+        for (int i = 0; i < 2; ++i) {
+            this->v[i] /= v[i];
+        }
+        return *this;
+    }
+};
+
+template <typename T>
+inline Vec2<T> operator+(const Vec2<T>& v1, const Vec2<T>& v2) {
+    return Vec2<T>(v1[0] + v2[0], v1[1] + v2[1]);
+}
+template <typename T>
+inline Vec2<T> operator+(const Vec2<T>& v1, float k) {
+    return Vec2<T>(v1[0] + k, v1[1] + k);
+}
+template <typename T>
+inline Vec2<T> operator+(float k, const Vec2<T>& v2) {
+    return v2 + k;
+}
+
+template <typename T>
+inline Vec2<T> operator-(const Vec2<T>& v1, const Vec2<T>& v2) {
+    return Vec2<T>(v1[0] - v2[0], v1[1] - v2[1]);
+}
+template <typename T>
+inline Vec2<T> operator-(const Vec2<T>& v1, float k) {
+    return Vec2<T>(v1[0] - k, v1[1] - k);
+}
+template <typename T>
+inline Vec2<T> operator-(float k, const Vec2<T>& v2) {
+    return Vec2<T>(k - v2[0], k - v2[1]);
+}
+
+template <typename T>
+inline Vec2<T> operator*(const Vec2<T>& v1, const Vec2<T>& v2) {
+    return Vec2<T>(v1[0] * v2[0], v1[1] * v2[1]);
+}
+template <typename T>
+inline Vec2<T> operator*(const Vec2<T>& v1, float k) {
+    return Vec2<T>(v1[0] * k, v1[1] * k);
+}
+template <typename T>
+inline Vec2<T> operator*(float k, const Vec2<T>& v2) {
+    return v2 * k;
+}
+
+template <typename T>
+inline Vec2<T> operator/(const Vec2<T>& v1, const Vec2<T>& v2) {
+    return Vec2<T>(v1[0] / v2[0], v1[1] / v2[1]);
+}
+template <typename T>
+inline Vec2<T> operator/(const Vec2<T>& v1, float k) {
+    return Vec2<T>(v1[0] / k, v1[1] / k);
+}
+template <typename T>
+inline Vec2<T> operator/(float k, const Vec2<T>& v2) {
+    return Vec2<T>(k / v2[0], k / v2[1]);
+}
+
+using Vec2f = Vec2<float>;
+
+template <typename T>
+struct Vec3 {
+    T v[3];
+
+    // implement Point
+    static constexpr int dim = 3;
+
+    Vec3() { v[0] = v[1] = v[2] = 0; }
+    Vec3(T x) { v[0] = v[1] = v[2] = x; }
+    Vec3(T x, T y, T z) {
+        v[0] = x;
+        v[1] = y;
+        v[2] = z;
+    }
+
+    T operator[](int i) const { return v[i]; }
+    T& operator[](int i) { return v[i]; }
+
+    Vec3 operator-() const { return Vec3(-v[0], -v[1], -v[2]); }
+
+    Vec3& operator+=(const Vec3& v) {
+        for (int i = 0; i < 3; ++i) {
+            this->v[i] += v[i];
+        }
+        return *this;
+    }
+    Vec3& operator*=(const Vec3& v) {
+        for (int i = 0; i < 3; ++i) {
+            this->v[i] *= v[i];
+        }
+        return *this;
+    }
+    Vec3& operator/=(const Vec3& v) {
+        for (int i = 0; i < 3; ++i) {
+            this->v[i] /= v[i];
+        }
+        return *this;
+    }
+};
+
+template <typename T>
+inline Vec3<T> operator+(const Vec3<T>& v1, const Vec3<T>& v2) {
+    return Vec3<T>(v1[0] + v2[0], v1[1] + v2[1], v1[2] + v2[2]);
+}
+template <typename T>
+inline Vec3<T> operator+(const Vec3<T>& v1, float k) {
+    return Vec3<T>(v1[0] + k, v1[1] + k, v1[2] + k);
+}
+template <typename T>
+inline Vec3<T> operator+(float k, const Vec3<T>& v2) {
+    return v2 + k;
+}
+
+template <typename T>
+inline Vec3<T> operator-(const Vec3<T>& v1, const Vec3<T>& v2) {
+    return Vec3<T>(v1[0] - v2[0], v1[1] - v2[1], v1[2] - v2[2]);
+}
+template <typename T>
+inline Vec3<T> operator-(const Vec3<T>& v1, float k) {
+    return Vec3<T>(v1[0] - k, v1[1] - k, v1[2] - k);
+}
+template <typename T>
+inline Vec3<T> operator-(float k, const Vec3<T>& v2) {
+    return Vec3<T>(k - v2[0], k - v2[1], k - v2[2]);
+}
+
+template <typename T>
+inline Vec3<T> operator*(const Vec3<T>& v1, const Vec3<T>& v2) {
+    return Vec3<T>(v1[0] * v2[0], v1[1] * v2[1], v1[2] * v2[2]);
+}
+template <typename T>
+inline Vec3<T> operator*(const Vec3<T>& v1, float k) {
+    return Vec3<T>(v1[0] * k, v1[1] * k, v1[2] * k);
+}
+template <typename T>
+inline Vec3<T> operator*(float k, const Vec3<T>& v2) {
+    return v2 * k;
+}
+
+template <typename T>
+inline Vec3<T> operator/(const Vec3<T>& v1, const Vec3<T>& v2) {
+    return Vec3<T>(v1[0] / v2[0], v1[1] / v2[1], v1[2] / v2[2]);
+}
+template <typename T>
+inline Vec3<T> operator/(const Vec3<T>& v1, float k) {
+    return Vec3<T>(v1[0] / k, v1[1] / k, v1[2] / k);
+}
+template <typename T>
+inline Vec3<T> operator/(float k, const Vec3<T>& v2) {
+    return Vec3<T>(k / v2[0], k / v2[1], k / v2[2]);
+}
+
+template <typename T>
+inline T dot(const Vec3<T>& v1, const Vec3<T>& v2) {
+    return v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2];
+}
+
+template <typename T>
+inline Vec3<T> cross(const Vec3<T>& v1, const Vec3<T>& v2) {
+    return Vec3<T>(v1[1] * v2[2] - v1[2] * v2[1], v1[2] * v2[0] - v1[0] * v2[2],
+        v1[0] * v2[1] - v1[1] * v2[0]);
+}
+
+using Vec3f = Vec3<float>;
+using Vec2us = Vec2<unsigned short>;

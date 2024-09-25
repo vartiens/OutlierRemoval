@@ -1,0 +1,36 @@
+INPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\DepthFilteringRT\Vulkan\data\Data\Makeup\Unprojected_Points
+OUTPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\DepthFilteringRT\Vulkan\data\Data\Makeup\Outliers
+FILENAME_PREFIX = Makeup_PC_c_
+N_NEAREST_POINTS_TO_FIND = 100
+STD_DEV_INTERVAL_FACTOR = 1.25
+OUTPUT_OUTLIER_POINTS_OBJ = 1
+OUTPUT_VALID_POINTS_OBJ = 1
+FRAMES = 1 1
+NUMBER_OF_RUNS = 21
+1 0
+1 1
+1 2
+1 3
+1 4
+1 5
+1 6
+1 7
+1 8
+1 9 
+1 10
+1 11
+1 12
+1 13
+1 14
+1 15
+1 16
+1 17
+1 18 
+1 19
+1 20
+
+ 
+ 
+
+
+ 
