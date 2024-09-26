@@ -20,10 +20,9 @@ C:\Users\grpicasso\Documents\MIV\Outlier\2408_Outlier_Removal\outlier_removal.cp
 C:\Users\grpicasso\Documents\MIV\Outlier\2408_Outlier_Removal\outlier_removal.cpp(325,79): warning C4244:         [
 C:\Users\grpicasso\Documents\MIV\Outlier\2408_Outlier_Removal\outlier_removal.cpp(325,79): warning C4244:             _Ty=float
 C:\Users\grpicasso\Documents\MIV\Outlier\2408_Outlier_Removal\outlier_removal.cpp(325,79): warning C4244:         ]
-  outlier_removal_main.cpp
   코드를 생성하고 있습니다.
-  5 of 1492 functions ( 0.3%) were compiled, the rest were copied from previous compilation.
+  4 of 1493 functions ( 0.3%) were compiled, the rest were copied from previous compilation.
     1 functions were new in current compilation
-    46 functions had inline decision re-evaluated but remain unchanged
+    18 functions had inline decision re-evaluated but remain unchanged
   코드를 생성했습니다.
   2408_Outlier_Removal.vcxproj -> C:\Users\grpicasso\Documents\MIV\Outlier\x64\Release\2408_Outlier_Removal.exe
