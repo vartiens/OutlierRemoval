@@ -2,6 +2,7 @@
 
 #include "outlier_removal.h"
 #include "measure_cpu_time.h"
+#include "json/json.h"
 
 void Unprojected_Points::reset() {
     n_points = n_outlier_points = 0;
@@ -12,16 +13,64 @@ void Unprojected_Points::reset() {
     outlier.clear();
 }
 
+void Unprojected_Points::readCameras()
+{
+    std::ifstream jsonReader;
+    jsonReader.open("Cameras.json");
+
+    Json::Value jsonInfo;
+
+    if (!jsonReader.is_open())
+        printf("Cameras.json not found\n");
+    else
+    {
+        jsonReader >> jsonInfo;
+
+        //std::vector<vec4> ref_cam_position(REF_CAM_CNT);
+        //std::vector<Matrix3x4> ref_cam_matrices(REF_CAM_CNT);
+
+        for (int i = 0; i < 21; i++)
+        {
+            Json::Value cam = jsonInfo["cameras"][i + 1];
+
+            cameras[i].depthRange[0] = cam["Depth_range"][0].asFloat();
+            cameras[i].depthRange[1] = cam["Depth_range"][1].asFloat();
+            cameras[i].focal[0] = cam["Focal"][0].asFloat();
+            cameras[i].focal[1] = cam["Focal"][1].asFloat();
+            cameras[i].principlePoint[0] = cam["Principle_point"][0].asFloat();
+            cameras[i].principlePoint[1] = cam["Principle_point"][1].asFloat();
+
+            glm::vec3 pos, rot;
+            for (int j = 0; j < 3; j++)
+            {
+                pos[j] = cam["Position"][j].asFloat();
+                rot[j] = cam["Rotation"][j].asFloat();
+            }
+
+            cameras[i].set_position(glm::vec3(-pos[1], pos[2], -pos[0]));
+            cameras[i].set_rotation(rot);
+            cameras[i].refCamMat = cameras[i].set_inverse_view_matrix();
+        }
+        jsonReader.close();
+    }
+}
+
 // 2024 Yehyung Kwon
 // Replace objs to yuvs
 // How?
-int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& config)
+uint8_t buf[datSize * 3 / 2];
+//uint16_t buf16[datSize];
+
+int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& config, int frame_id)
 {
     FILE* fp;
     Vec3f point_wc_tmp;
     Pixel_Info pixel_info_tmp;
+
+    readCameras();
+    std::cout << "Cameras read" << std::endl;
     
-    // iter stands for frame number
+    // iter stands for camera number
     int np = 0;
     for (auto iter = ref_images.begin(); iter != ref_images.end(); iter++)
     {
@@ -36,52 +85,81 @@ int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& conf
         }
         pixel_info_tmp.ref_cam_id = *iter;
         
-        uint8_t buf[3];
-        int idx = 0;
-        while (fread(buf, sizeof(uint8_t), 3, fp))
+        // Only read 1 frame
+        fseek(fp, datSize * 3 / 2 * frame_id, SEEK_SET);
+        fread(buf, sizeof(uint8_t), datSize * 3 / 2, fp);
+
+        for (int y = 0; y < yLen; y++)
         {
-            // 2. Convert YUV to RGB
-            int Y = buf[0];
-            int U = buf[1] - 128;
-            int V = buf[2] - 128;
-            float R = 1.16438353f * (Y - 16.0f) + 1.83367121f * V;
-            float G = 1.16438353f * (Y - 16.0f) - 0.218117282f * U - 0.545076191f * V;
-            float B = 1.16438353f * (Y - 16.0f) + 2.16063023f * U;
-            R = fminf(fmaxf(R, 0.0f), 255.0f);
-            G = fminf(fmaxf(G, 0.0f), 255.0f);
-            B = fminf(fmaxf(B, 0.0f), 255.0f);
+            for (int x = 0; x < xLen; x++)
+            {
+                // Y 인덱스는 전체 해상도에서 계산
+                int yIdx = y * xLen + x;
 
-            // 3. Write to pixel_info_tmp.color
-            uint32_t row = idx / 1920;
-            uint32_t col = idx % 1920;
-            pixel_info_tmp.color = Vec3f(R, G, B);
+                // UV 인덱스는 2x2 블록을 처리해야 하므로 x, y 좌표를 절반으로 나누어서 계산
+                int uvIdx = (y / 2) * (xLen / 2) + (x / 2);
 
-            // 4. Set pixel coords & other shit
-            pixel_info_tmp.pixel_coord = Vec2us(col, row);
-            pixel_info.push_back(pixel_info_tmp);
-            ave_distance.push_back(0.0f);
-            outlier.push_back(false);
-            np++;
+                // U와 V의 시작 인덱스 계산
+                int uIdx = datSize + uvIdx;
+                int vIdx = datSize + (datSize / 4) + uvIdx; // V는 U 뒤에 위치
+
+                // 2. Convert YUV to RGB
+                int Y = buf[yIdx];
+                int U = buf[uIdx] - 128;
+                int V = buf[vIdx] - 128;
+                //std::cout << Y << " " << U << " " << V << std::endl;
+                float R = 1.16438353f * (Y - 16.0f) + 1.83367121f * V;
+                float G = 1.16438353f * (Y - 16.0f) - 0.218117282f * U - 0.545076191f * V;
+                float B = 1.16438353f * (Y - 16.0f) + 2.16063023f * U;
+                R = fminf(fmaxf(R, 0.0f), 255.0f);
+                G = fminf(fmaxf(G, 0.0f), 255.0f);
+                B = fminf(fmaxf(B, 0.0f), 255.0f);
+
+                // 3. Write to pixel_info_tmp.color
+                pixel_info_tmp.color = Vec3f(R, G, B);
+
+                // 4. Set pixel coords & other shit
+                pixel_info_tmp.pixel_coord = Vec2us(x, y);
+                pixel_info.push_back(pixel_info_tmp);
+                ave_distance.push_back(0.0f);
+                outlier.push_back(false);
+                np++;
+            }
         }
         fclose(fp);
 
         // Depth
         // 1. Read depth values
-        sprintf(filename, "%s\\texture\\v%02d_depth_1920x1080_yuv420p16le.yuv", config.input_file_directory, *iter);
+        sprintf(filename, "%s\\depth\\v%02d_depth_1920x1080_yuv420p16le.yuv", config.input_file_directory, *iter);
+        std::cout << std::endl << filename << std::endl;
         if ((fp = fopen(filename, "rb")) == NULL) {
             fprintf(stdout, "[read_points] No yuv file named %s exists...\n", filename);
             continue;
         }
-        
-        uint16_t buf16[3];
-        while (fread(buf16, sizeof(uint8_t), 3, fp))
+
+        Cameras curCam = cameras[*iter];
+        double ndRange[2] = { 1.0f / curCam.depthRange[1], 1.0f / curCam.depthRange[0] }; // [0] = Low, [1] = High
+        fseek(fp, datSize * 3 * frame_id, SEEK_SET); // Skip frames
+
+        uint16_t buf16;
+        for (int i = 0; i < datSize; i++)
         {
+            fread(&buf16, sizeof(uint16_t), 1, fp);
+
             // 2. Calculate
-            int depth = buf16[0];
-            point_wc_tmp = { depth, depth, depth }; // TODO
+            double normDisp = ndRange[0] + (ndRange[1] - ndRange[0]) * (static_cast<double>(buf16) / 65535.0);
+            double depth = 1.0 / normDisp;
+
+            glm::vec4 unprojVertex = {
+                depth / curCam.focal[0] * ((i % 1920) + 0.5f - curCam.principlePoint[0]),
+                -depth / curCam.focal[1] * ((i / 1920) + 0.5f - curCam.principlePoint[1]),
+                -depth,
+                1.0f
+            };
+            glm::vec4 worldPos = curCam.refCamMat * unprojVertex;
 
             // 3. Store them into point_wc
-            point_wc.push_back(point_wc_tmp);
+            point_wc.push_back(Vec3f(worldPos.x, worldPos.y, worldPos.z));
         }
         fclose(fp);
     }
@@ -352,7 +430,7 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
 #if !MODE
     unprojected_points.n_points = unprojected_points.read_points(ref_images, config);
 #else
-    unprojected_points.n_points = unprojected_points.readPointsYUV(ref_images, config);
+    unprojected_points.n_points = unprojected_points.readPointsYUV(ref_images, config, frame_id);
 #endif
     CHECK_TIME_END(_start, _end, _freq, time_io);
 

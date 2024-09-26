@@ -1,6 +1,8 @@
 #pragma once
 
 #include "kd_tree_point_cloud.h"
+#include<fstream>
+#include "glm/glm.hpp"
 
 #define MODE 1 // 0 = Obj, 1 = YUV
 
@@ -27,6 +29,85 @@ struct Pixel_Info {
     Vec2us pixel_coord;
 };
 
+struct Cameras {
+    float focal[2];
+    float principlePoint[2];
+    float depthRange[2];
+    glm::vec3 position = glm::vec3(0);
+    glm::vec3 rotation = glm::vec3(0); // yaw, pitch, raw
+    glm::vec3 u = { 1, 0, 0 };
+    glm::vec3 v = { 0, 1, 0 };
+    glm::vec3 n = { 0, 0, 1 };
+    glm::mat3x4 refCamMat;
+
+    void set_position(glm::vec3 p) {
+        position[0] = -p[1];
+        position[1] = p[2];
+        position[2] = -p[0];
+    }
+
+    void set_rotation(glm::vec3 r) {
+        constexpr float deg_2_rad = 3.1415927f / 180.f;
+
+        r[0] = deg_2_rad * -r[0];
+        r[1] = deg_2_rad * r[1];
+        r[2] = deg_2_rad * r[2];
+
+        if (abs(r[0]) > 0.0001) rotation[0] -= r[0];
+        if (abs(r[1]) > 0.0001) rotation[1] -= r[1];
+        if (abs(r[2]) > 0.0001) rotation[2] -= r[2];
+
+        if (abs(rotation[0]) > 0.0001)
+            rotateAxis(rotation[0], &v, &n, &u);
+        if (abs(rotation[1]) > 0.0001)
+            rotateAxis(rotation[1], &u, &v, &n);
+        if (abs(rotation[2]) > 0.0001)
+            rotateAxis(rotation[2], &n, &u, &v);
+
+        rotation = glm::vec3(0);
+    }
+
+    void rotateAxis(float rad_angle, glm::vec3* u, glm::vec3* v, glm::vec3* n) {  // rotate u, v->n
+        float sina, cosa;
+        glm::vec3 tempAxis;
+
+        sina = sin(rad_angle);
+        cosa = cos(rad_angle);
+
+        // calculate v vector
+        tempAxis = *v * cosa + cross(*u, *v) * sina;
+        *v = tempAxis;
+        normalize(v);
+
+        // calculate u vector
+        tempAxis = cross(*u, *v);
+
+        *n = tempAxis;
+        normalize(n);
+    }
+
+    glm::mat3x4 set_inverse_view_matrix()
+    {
+        glm::mat3x4 reference_camera_inverse_view_matrix = {
+            u.x, v.x, n.x, position.x,
+            u.y, v.y, n.y, position.y,
+            u.z, v.z, n.z, position.z };
+
+        return reference_camera_inverse_view_matrix;
+    }
+
+    void normalize(glm::vec3* vec)
+    {
+        double sum = (*vec)[0] * (*vec)[0] + (*vec)[1] * (*vec)[1] + (*vec)[2] * (*vec)[2];
+        sum = sqrt(sum);
+        *vec /= sum;
+    }
+};
+
+constexpr int datSize = 1920 * 1080;
+constexpr int xLen = 1920;
+constexpr int yLen = 1080;
+
 struct Unprojected_Points {
     int n_points, n_outlier_points;
     float ave_of_ave_distances, std_dev_of_ave_distances;
@@ -35,12 +116,15 @@ struct Unprojected_Points {
     std::vector<float> ave_distance;
     std::vector<bool> outlier;
 
+    Cameras cameras[21];
+
     Unprojected_Points(): n_points{ 0 }, n_outlier_points{ 0 }, ave_of_ave_distances{ FLT_MAX },
         std_dev_of_ave_distances{ FLT_MAX }  {
     }
     void reset();
     int read_points(std::vector<int>& ref_images, Config& config);
-    int readPointsYUV(std::vector<int>& ref_images, Config& config);
+    int readPointsYUV(std::vector<int>& ref_images, Config& config, int frame_id);
+    void readCameras();
 };
 
 enum Command_Line_Processing_Result {
