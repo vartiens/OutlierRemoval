@@ -15,6 +15,79 @@ void Unprojected_Points::reset() {
 // 2024 Yehyung Kwon
 // Replace objs to yuvs
 // How?
+int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& config)
+{
+    FILE* fp;
+    Vec3f point_wc_tmp;
+    Pixel_Info pixel_info_tmp;
+    
+    // iter stands for frame number
+    int np = 0;
+    for (auto iter = ref_images.begin(); iter != ref_images.end(); iter++)
+    {
+        // Texture
+        // 1. Read YUV values
+        char filename[1024];
+        sprintf(filename, "%s\\texture\\v%02d_texture_1920x1080_yuv420p.yuv", config.input_file_directory, *iter);
+        std::cout << filename << std::endl;
+        if ((fp = fopen(filename, "rb")) == NULL) {
+            fprintf(stdout, "[read_points] No yuv file named %s exists...\n", filename);
+            continue;
+        }
+        pixel_info_tmp.ref_cam_id = *iter;
+        
+        uint8_t buf[3];
+        int idx = 0;
+        while (fread(buf, sizeof(uint8_t), 3, fp))
+        {
+            // 2. Convert YUV to RGB
+            int Y = buf[0];
+            int U = buf[1] - 128;
+            int V = buf[2] - 128;
+            float R = 1.16438353f * (Y - 16.0f) + 1.83367121f * V;
+            float G = 1.16438353f * (Y - 16.0f) - 0.218117282f * U - 0.545076191f * V;
+            float B = 1.16438353f * (Y - 16.0f) + 2.16063023f * U;
+            R = fminf(fmaxf(R, 0.0f), 255.0f);
+            G = fminf(fmaxf(G, 0.0f), 255.0f);
+            B = fminf(fmaxf(B, 0.0f), 255.0f);
+
+            // 3. Write to pixel_info_tmp.color
+            uint32_t row = idx / 1920;
+            uint32_t col = idx % 1920;
+            pixel_info_tmp.color = Vec3f(R, G, B);
+
+            // 4. Set pixel coords & other shit
+            pixel_info_tmp.pixel_coord = Vec2us(col, row);
+            pixel_info.push_back(pixel_info_tmp);
+            ave_distance.push_back(0.0f);
+            outlier.push_back(false);
+            np++;
+        }
+        fclose(fp);
+
+        // Depth
+        // 1. Read depth values
+        sprintf(filename, "%s\\texture\\v%02d_depth_1920x1080_yuv420p16le.yuv", config.input_file_directory, *iter);
+        if ((fp = fopen(filename, "rb")) == NULL) {
+            fprintf(stdout, "[read_points] No yuv file named %s exists...\n", filename);
+            continue;
+        }
+        
+        uint16_t buf16[3];
+        while (fread(buf16, sizeof(uint8_t), 3, fp))
+        {
+            // 2. Calculate
+            int depth = buf16[0];
+            point_wc_tmp = { depth, depth, depth }; // TODO
+
+            // 3. Store them into point_wc
+            point_wc.push_back(point_wc_tmp);
+        }
+        fclose(fp);
+    }
+    return np;
+}
+
 int Unprojected_Points::read_points(std::vector<int>& ref_images, Config& config) {
     FILE* fp;
 #define LINE_BUFFER_LENGTH 1024
@@ -276,7 +349,11 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
 
     CHECK_TIME_START(_start, _freq);
     unprojected_points.reset();
+#if !MODE
     unprojected_points.n_points = unprojected_points.read_points(ref_images, config);
+#else
+    unprojected_points.n_points = unprojected_points.readPointsYUV(ref_images, config);
+#endif
     CHECK_TIME_END(_start, _end, _freq, time_io);
 
     CHECK_TIME_START(_start, _freq);

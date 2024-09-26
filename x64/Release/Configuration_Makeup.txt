@@ -1,4 +1,4 @@
-INPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\DepthFilteringRT\Vulkan\data\Data\Makeup\Unprojected_Points
+INPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\ETRI_Data\Teatime-600
 OUTPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\DepthFilteringRT\Vulkan\data\Data\Makeup\Outliers
 FILENAME_PREFIX = Makeup_PC_c_
 N_NEAREST_POINTS_TO_FIND = 100

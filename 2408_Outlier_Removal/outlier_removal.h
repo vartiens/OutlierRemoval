@@ -2,6 +2,8 @@
 
 #include "kd_tree_point_cloud.h"
 
+#define MODE 1 // 0 = Obj, 1 = YUV
+
 struct Config {
     char config_filename[256];
     char input_file_directory[256], output_file_directory[256], frame_directory[256], filename_prefix[256];
@@ -38,6 +40,7 @@ struct Unprojected_Points {
     }
     void reset();
     int read_points(std::vector<int>& ref_images, Config& config);
+    int readPointsYUV(std::vector<int>& ref_images, Config& config);
 };
 
 enum Command_Line_Processing_Result {
