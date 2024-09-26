@@ -4,6 +4,8 @@
 #include "measure_cpu_time.h"
 #include "json/json.h"
 
+Cameras cameras[21];
+
 void Unprojected_Points::reset() {
     n_points = n_outlier_points = 0;
     ave_of_ave_distances = std_dev_of_ave_distances = FLT_MAX;
@@ -368,11 +370,24 @@ Vec3f calYUV(Vec3f rgb)
     return Vec3f(Y, U, V);
 }
 
+/*double calDepth(Vec3f worldPos, int camNo)
+{
+    glm::vec4 wc = glm::vec4(worldPos[0], worldPos[1], worldPos[2], 1.0f); // Is it 1.0f?
+    Cameras curCam = cameras[camNo];
+    double ndRange[2] = { 1.0f / curCam.depthRange[1], 1.0f / curCam.depthRange[0] };
+    glm::vec4 unprojVertex = glm::inverse(curCam.refCamMat) * wc;
+    double depth = 1.0 / -unprojVertex.z;
+    depth = 65535.0 * (depth - ndRange[0]) / (ndRange[1] - ndRange[0]);
+    return depth;
+}*/
+
 void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& ref_images) {
     char filename[256], string_tmp[256];
+    int camNo;
 
     sprintf(filename, "%s\\outlier_list_fr_%05d", config.output_file_directory, frame_id);
     for (auto iter = ref_images.begin(); iter != ref_images.end(); iter++) {
+        camNo = *iter;
         sprintf(string_tmp, "_c_%03d", *iter);
         strcat(filename, string_tmp);
     }
@@ -494,8 +509,8 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
                 uint16_t Y = 0;
                 if (!unprojected_points.outlier[idx]) // Not outlier
                 {
-                    Vec3f yuv = calYUV(unprojected_points.pixel_info[idx].color);
-                    Y = (uint8_t)yuv[0];
+                    double depth = calDepth(unprojected_points.point_wc[idx], camNo);
+                    Y = (uint16_t)depth;
                 }
                 fwrite(&Y, sizeof(uint16_t), 1, fp);
             }

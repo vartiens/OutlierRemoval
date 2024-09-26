@@ -116,8 +116,6 @@ struct Unprojected_Points {
     std::vector<float> ave_distance;
     std::vector<bool> outlier;
 
-    Cameras cameras[21];
-
     Unprojected_Points(): n_points{ 0 }, n_outlier_points{ 0 }, ave_of_ave_distances{ FLT_MAX },
         std_dev_of_ave_distances{ FLT_MAX }  {
     }
