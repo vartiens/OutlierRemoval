@@ -38,7 +38,7 @@ struct Cameras {
     glm::vec3 u = { 1, 0, 0 };
     glm::vec3 v = { 0, 1, 0 };
     glm::vec3 n = { 0, 0, 1 };
-    glm::mat3x4 refCamMat;
+    glm::mat4 refCamMat;
 
     void set_position(glm::vec3 p) {
         position[0] = -p[1];
@@ -86,12 +86,13 @@ struct Cameras {
         normalize(n);
     }
 
-    glm::mat3x4 set_inverse_view_matrix()
+    glm::mat4 set_inverse_view_matrix()
     {
-        glm::mat3x4 reference_camera_inverse_view_matrix = {
+        glm::mat4 reference_camera_inverse_view_matrix = {
             u.x, v.x, n.x, position.x,
             u.y, v.y, n.y, position.y,
-            u.z, v.z, n.z, position.z };
+            u.z, v.z, n.z, position.z,
+            0.0f, 0.0f, 0.0f, 1.0f };
 
         return reference_camera_inverse_view_matrix;
     }

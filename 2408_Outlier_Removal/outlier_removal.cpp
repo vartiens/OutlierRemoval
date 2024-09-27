@@ -61,7 +61,6 @@ void Unprojected_Points::readCameras()
 // Replace objs to yuvs
 // How?
 uint8_t buf[datSize * 3 / 2];
-//uint16_t buf16[datSize];
 
 int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& config, int frame_id)
 {
@@ -367,19 +366,20 @@ Vec3f calYUV(Vec3f rgb)
     float Y = 0.182586f * R + 0.614231f * G + 0.0620071f * B + 16.0f;
     float U = -0.0983972f * R - 0.331015f * G + 0.429412f * B;
     float V = 0.429412f * R - 0.390037f * G - 0.0393746f * B;
+    //return Vec3f(Y + 0.5f, U + 0.5f, V + 0.5f);
     return Vec3f(Y, U, V);
 }
 
-/*double calDepth(Vec3f worldPos, int camNo)
+double calDepth(Vec3f worldPos, int camNo)
 {
     glm::vec4 wc = glm::vec4(worldPos[0], worldPos[1], worldPos[2], 1.0f); // Is it 1.0f?
     Cameras curCam = cameras[camNo];
     double ndRange[2] = { 1.0f / curCam.depthRange[1], 1.0f / curCam.depthRange[0] };
     glm::vec4 unprojVertex = glm::inverse(curCam.refCamMat) * wc;
     double depth = 1.0 / -unprojVertex.z;
-    depth = 65535.0 * (depth - ndRange[0]) / (ndRange[1] - ndRange[0]);
+    depth = 65535.0 * (depth - ndRange[0]) / (ndRange[1] - ndRange[0]) + 0.5;
     return depth;
-}*/
+}
 
 void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& ref_images) {
     char filename[256], string_tmp[256];
@@ -464,6 +464,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         }
 
         // 2. Write all U
+        // For whatever reason U & V needs rounding
         for (int y = 0; y < yLen / 2; y++)
         {
             for (int x = 0; x < xLen / 2; x++)
@@ -473,7 +474,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
                 if (!unprojected_points.outlier[idx]) // Not outlier
                 {
                     Vec3f yuv = calYUV(unprojected_points.pixel_info[idx].color);
-                    U = (uint8_t)(yuv[1] + 128);
+                    U = (uint8_t)(yuv[1] + 128.5);
                 }
                 fwrite(&U, sizeof(uint8_t), 1, fp);
             }
@@ -489,7 +490,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
                 if (!unprojected_points.outlier[idx]) // Not outlier
                 {
                     Vec3f yuv = calYUV(unprojected_points.pixel_info[idx].color);
-                    V = (uint8_t)(yuv[2] + 128);
+                    V = (uint8_t)(yuv[2] + 128.5);
                 }
                 fwrite(&V, sizeof(uint8_t), 1, fp);
             }
@@ -497,7 +498,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         fclose(fp);
 
         // For depths
-        /*sprintf(string_tmp, "%s_reverse_depth.yuv", filename);
+        sprintf(string_tmp, "%s_reverse_depth.yuv", filename);
         fp = fopen(string_tmp, "wb");
 
         // 1. Write all Y (depths)
@@ -518,8 +519,9 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
 
         // 2. Write remaining values (all 32768)
         uint16_t tmp = 32768;
-        fwrite(&tmp, sizeof(uint16_t), datSize / 2, fp);
-        fclose(fp);*/
+        for (int i = 0; i < datSize / 2; i++)
+            fwrite(&tmp, sizeof(uint16_t), 1, fp);
+        fclose(fp);
     }
 #endif
 }
