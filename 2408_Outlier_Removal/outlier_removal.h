@@ -5,6 +5,9 @@
 #include "glm/glm.hpp"
 
 #define MODE 1 // 0 = Obj, 1 = YUV
+// If true, delete outlier colors
+// Retain original colors otherwise
+#define DISCARD_COLOR false
 
 struct Config {
     char config_filename[256];

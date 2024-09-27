@@ -454,7 +454,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             {
                 int idx = y * xLen + x;
                 uint8_t Y = 0;
-                if (!unprojected_points.outlier[idx]) // Not outlier
+                if (!DISCARD_COLOR || !unprojected_points.outlier[idx]) // Not outlier
                 {
                     Vec3f yuv = calYUV(unprojected_points.pixel_info[idx].color);
                     Y = (uint8_t)yuv[0];
@@ -471,7 +471,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             {
                 int idx = y * 2 * xLen + x * 2;
                 uint8_t U = 0;
-                if (!unprojected_points.outlier[idx]) // Not outlier
+                if (!DISCARD_COLOR || !unprojected_points.outlier[idx]) // Not outlier
                 {
                     Vec3f yuv = calYUV(unprojected_points.pixel_info[idx].color);
                     U = (uint8_t)(yuv[1] + 128.5);
@@ -487,7 +487,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             {
                 int idx = y * 2 * xLen + x * 2;
                 uint8_t V = 0;
-                if (!unprojected_points.outlier[idx]) // Not outlier
+                if (!DISCARD_COLOR || !unprojected_points.outlier[idx]) // Not outlier
                 {
                     Vec3f yuv = calYUV(unprojected_points.pixel_info[idx].color);
                     V = (uint8_t)(yuv[2] + 128.5);
