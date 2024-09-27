@@ -9,6 +9,8 @@
 // Retain original colors otherwise
 #define DISCARD_COLOR false
 
+#define TYP double // For testing
+
 struct Config {
     char config_filename[256];
     char input_file_directory[256], output_file_directory[256], frame_directory[256], filename_prefix[256];

@@ -139,7 +139,7 @@ int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& conf
         }
 
         Cameras curCam = cameras[*iter];
-        double ndRange[2] = { 1.0f / curCam.depthRange[1], 1.0f / curCam.depthRange[0] }; // [0] = Low, [1] = High
+        TYP ndRange[2] = { 1.0 / curCam.depthRange[1], 1.0 / curCam.depthRange[0] }; // [0] = Low, [1] = High
         fseek(fp, datSize * 3 * frame_id, SEEK_SET); // Skip frames
 
         uint16_t buf16;
@@ -148,8 +148,8 @@ int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& conf
             fread(&buf16, sizeof(uint16_t), 1, fp);
 
             // 2. Calculate
-            double normDisp = ndRange[0] + (ndRange[1] - ndRange[0]) * (static_cast<double>(buf16) / 65535.0);
-            double depth = 1.0 / normDisp;
+            TYP normDisp = ndRange[0] + (ndRange[1] - ndRange[0]) * (static_cast<TYP>(buf16) / 65535.0);
+            TYP depth = 1.0 / normDisp;
 
             glm::vec4 unprojVertex = {
                 depth / curCam.focal[0] * ((i % 1920) + 0.5f - curCam.principlePoint[0]),
@@ -370,13 +370,13 @@ Vec3f calYUV(Vec3f rgb)
     return Vec3f(Y, U, V);
 }
 
-double calDepth(Vec3f worldPos, int camNo)
+TYP calDepth(Vec3f worldPos, int camNo)
 {
     glm::vec4 wc = glm::vec4(worldPos[0], worldPos[1], worldPos[2], 1.0f); // Is it 1.0f?
     Cameras curCam = cameras[camNo];
-    double ndRange[2] = { 1.0f / curCam.depthRange[1], 1.0f / curCam.depthRange[0] };
+    TYP ndRange[2] = { 1.0 / curCam.depthRange[1], 1.0 / curCam.depthRange[0] };
     glm::vec4 unprojVertex = glm::inverse(curCam.refCamMat) * wc;
-    double depth = 1.0 / -unprojVertex.z;
+    TYP depth = 1.0 / -unprojVertex.z;
     depth = 65535.0 * (depth - ndRange[0]) / (ndRange[1] - ndRange[0]) + 0.5;
     return depth;
 }
@@ -510,7 +510,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
                 uint16_t Y = 0;
                 if (!unprojected_points.outlier[idx]) // Not outlier
                 {
-                    double depth = calDepth(unprojected_points.point_wc[idx], camNo);
+                    TYP depth = calDepth(unprojected_points.point_wc[idx], camNo);
                     Y = (uint16_t)depth;
                 }
                 fwrite(&Y, sizeof(uint16_t), 1, fp);
