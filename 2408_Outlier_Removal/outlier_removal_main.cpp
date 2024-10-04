@@ -24,6 +24,7 @@ int main(int argc, char* argv[]) {
 		exit(-1);
 	}
 
+	// TODO: New way of loading config from data dir
 	/*if (true)
 		rgbd_image_filtering.process_rgbd_image_filtering();
 	else {
