@@ -1,12 +1,14 @@
 INPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\ETRI_Data\Teatime-600
-OUTPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\DepthFilteringRT\Vulkan\data\Data\Makeup\Outliers
+OUTPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\ETRI_Data\Teatime-600\outliers_removed
 FILENAME_PREFIX = Makeup_PC_c_
 N_NEAREST_POINTS_TO_FIND = 100
 STD_DEV_INTERVAL_FACTOR = 1.25
+OUTPUT_TEXTURE_YUV = 1
+OUTPUT_DEPTH_YUV = 0
 OUTPUT_OUTLIER_POINTS_OBJ = 1
-OUTPUT_VALID_POINTS_OBJ = 1
-FRAMES = 0 1
-NUMBER_OF_RUNS = 3
+OUTPUT_VALID_POINTS_OBJ = 0
+FRAMES = 0 3
+NUMBER_OF_RUNS = 1
 1 0
 1 1
 1 2
@@ -28,9 +30,3 @@ NUMBER_OF_RUNS = 3
 1 18 
 1 19
 1 20
-
- 
- 
-
-
- 

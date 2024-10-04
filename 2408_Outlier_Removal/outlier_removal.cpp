@@ -227,6 +227,16 @@ Command_Line_Processing_Result RGBD_Image_Filtering::read_command_line(char* nex
         fprintf(stdout, "   - OUTPUT_VALID_POINTS_OBJ = %d\n", config.output_valid_points_obj);
         return COMMAND_LINE_PROCESSING_DONE;
     }
+    if (strcmp(command, "OUTPUT_TEXTURE_YUV") == 0) {
+        sscanf(next_line, "OUTPUT_TEXTURE_YUV = %d\n", &config.output_texture_yuv);
+        fprintf(stdout, "   - OUTPUT_TEXTURE_YUV = %d\n", config.output_texture_yuv);
+        return COMMAND_LINE_PROCESSING_DONE;
+    }
+    if (strcmp(command, "OUTPUT_DEPTH_YUV") == 0) {
+        sscanf(next_line, "OUTPUT_DEPTH_YUV = %d\n", &config.output_depth_yuv);
+        fprintf(stdout, "   - OUTPUT_DEPTH_YUV = %d\n", config.output_depth_yuv);
+        return COMMAND_LINE_PROCESSING_DONE;
+    }
     if (strcmp(command, "FILENAME_PREFIX") == 0) {
         sscanf(next_line, "FILENAME_PREFIX = %s\n", config.filename_prefix); 
         fprintf(stdout, "   - FILENAME_PREFIX = %s\n", config.filename_prefix);
@@ -382,14 +392,24 @@ TYP calDepth(Vec3f worldPos, int camNo)
 }
 
 void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& ref_images) {
-    char filename[256], string_tmp[256];
+    char fnDepth[256], fnTex[256], filename[256], string_tmp[256];
     int camNo;
+    std::string t = std::string(config.output_file_directory) + "\\texture";
+    std::string d = std::string(config.output_file_directory) + "\\depth";
 
+    // Create output directory
+    // Doesn't care whether the dir exist
+    CreateDirectoryA(config.output_file_directory, NULL);
+
+    sprintf(fnTex, "%s\\outlier_list_fr_%05d", t.c_str(), frame_id);
     sprintf(filename, "%s\\outlier_list_fr_%05d", config.output_file_directory, frame_id);
+    sprintf(fnDepth, "%s\\outlier_list_fr_%05d", d.c_str(), frame_id);
     for (auto iter = ref_images.begin(); iter != ref_images.end(); iter++) {
         camNo = *iter;
         sprintf(string_tmp, "_c_%03d", *iter);
+        strcat(fnTex, string_tmp);
         strcat(filename, string_tmp);
+        strcat(fnDepth, string_tmp);
     }
     
     FILE* fp;
@@ -422,7 +442,6 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         fclose(fp);
     }
 
-#if !MODE
     std::cout << unprojected_points.n_points << " " << unprojected_points.n_outlier_points << std::endl;
     if (config.output_valid_points_obj) {
         sprintf(string_tmp, "%s_reverse.obj", filename);
@@ -439,14 +458,19 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         }
         fclose(fp);
     }
-#else
-    if (config.output_valid_points_obj) {
-        std::cout << "Output survivors to yuv..." << std::endl;
+
+    if (config.output_texture_yuv) {
+        std::cout << "Output survivors' textures to yuv..." << std::endl;
+        if (!CreateDirectoryA(t.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
+        {
+            std::cout << "Failed to create output directory for depths" << std::endl;
+            return;
+        }
 
         // For textures
-        sprintf(string_tmp, "%s_reverse_tex.yuv", filename);
+        sprintf(string_tmp, "%s_reverse_tex.yuv", fnTex);
         fp = fopen(string_tmp, "wb");
-        
+
         // 1. Write all Y
         for (int y = 0; y < yLen; y++)
         {
@@ -496,9 +520,18 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             }
         }
         fclose(fp);
+    }
+
+    if (config.output_depth_yuv) {
+        std::cout << "Output survivors' depths to yuv..." << std::endl;
+        if (!CreateDirectoryA(d.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
+        {
+            std::cout << "Failed to create output directory for depths" << std::endl;
+            return;
+        }
 
         // For depths
-        sprintf(string_tmp, "%s_reverse_depth.yuv", filename);
+        sprintf(string_tmp, "%s_reverse_depth.yuv", fnDepth);
         fp = fopen(string_tmp, "wb");
 
         // 1. Write all Y (depths)
@@ -523,7 +556,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             fwrite(&tmp, sizeof(uint16_t), 1, fp);
         fclose(fp);
     }
-#endif
+
 }
 
 int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_images) {
@@ -538,11 +571,8 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
 
     CHECK_TIME_START(_start, _freq);
     unprojected_points.reset();
-#if !MODE
-    unprojected_points.n_points = unprojected_points.read_points(ref_images, config);
-#else
-    unprojected_points.n_points = unprojected_points.readPointsYUV(ref_images, config, frame_id);
-#endif
+    //unprojected_points.n_points = unprojected_points.read_points(ref_images, config); // For obj
+    unprojected_points.n_points = unprojected_points.readPointsYUV(ref_images, config, frame_id); // For YUV
     CHECK_TIME_END(_start, _end, _freq, time_io);
 
     CHECK_TIME_START(_start, _freq);

@@ -2,12 +2,12 @@
 
 #include "kd_tree_point_cloud.h"
 #include<fstream>
+#include<Windows.h>
 #include "glm/glm.hpp"
 
-#define MODE 1 // 0 = Obj, 1 = YUV
 // If true, delete outlier colors
 // Retain original colors otherwise
-#define DISCARD_COLOR false
+#define DISCARD_COLOR true
 
 #define TYP double // For testing
 
@@ -17,6 +17,7 @@ struct Config {
     int n_nearest_points_to_find;
     float std_dev_interval_factor;
     int output_outlier_points_obj, output_valid_points_obj;
+    int output_texture_yuv, output_depth_yuv;
     int frame_start, n_frames;
     int number_of_runs;
     std::vector<std::vector<int>> ref_images_in_run;
