@@ -313,6 +313,7 @@ void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
         float max_distance2;
         double sum_of_distances = 0.0;
 
+        // 찾으려는 점, 찾을 개수(k+1), 최대 거리(제곱)
         std::vector<int> nearest_points = find_k_nearest_pixels(unprojected_points.point_wc[query_point_index],
             config.n_nearest_points_to_find + 1, max_distance2);
         for (auto iter = nearest_points.begin(); iter != nearest_points.end(); iter++) {

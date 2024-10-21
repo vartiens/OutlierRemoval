@@ -178,6 +178,8 @@ std::vector<int> Kd_Tree::find_k_nearest_pixels(
     const {
     MaxHeap queue;
 
+    // 시작: 노드 인덱스 0, 찾을 점, 찾을 개수(k+1)
+    // Queue에 찾아놓은 다음 
     _find_k_nearest_pixels(0, query_point, k, queue);
     std::vector<int> result(queue.size());
     max_distance2 = 0;

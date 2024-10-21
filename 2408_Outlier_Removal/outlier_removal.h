@@ -4,6 +4,7 @@
 #include<fstream>
 #include<Windows.h>
 #include "glm/glm.hpp"
+#include<cuda_runtime.h>
 
 // If true, delete outlier colors
 // Retain original colors otherwise
