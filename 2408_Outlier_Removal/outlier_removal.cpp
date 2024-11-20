@@ -4,6 +4,8 @@
 #include "measure_cpu_time.h"
 #include "json/json.h"
 
+using namespace std;
+
 Cameras cameras[21];
 
 void Unprojected_Points::reset() {
@@ -15,10 +17,11 @@ void Unprojected_Points::reset() {
     outlier.clear();
 }
 
-void Unprojected_Points::readCameras()
+void Unprojected_Points::readCameras(Config& config)
 {
     std::ifstream jsonReader;
-    jsonReader.open("Cameras.json");
+    string cameraFile = "cameras/" + string(config.assetName) + ".json";
+    jsonReader.open(cameraFile);
 
     Json::Value jsonInfo;
 
@@ -26,6 +29,7 @@ void Unprojected_Points::readCameras()
         printf("Cameras.json not found\n");
     else
     {
+        cout << "Reading camera file : " << cameraFile << "\n";
         jsonReader >> jsonInfo;
 
         //std::vector<vec4> ref_cam_position(REF_CAM_CNT);
@@ -67,7 +71,7 @@ int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& conf
     Vec3f point_wc_tmp;
     Pixel_Info pixel_info_tmp;
 
-    readCameras();
+    readCameras(config);
     std::cout << "Cameras read" << std::endl;
     
     // iter stands for camera number
@@ -206,6 +210,11 @@ Command_Line_Processing_Result RGBD_Image_Filtering::read_command_line(char* nex
     char command[32];
     sscanf(next_line, "%s =", command);
 
+    if (strcmp(command, "ASSET_NAME") == 0) {
+        sscanf(next_line, "ASSET_NAME = %s\n", config.assetName);
+        fprintf(stdout, "   - ASSET_NAME = %s\n", config.assetName);
+        return COMMAND_LINE_PROCESSING_DONE;
+    }
     if (strcmp(command, "INPUT_FILE_DIRECTORY") == 0) {
         sscanf(next_line, "INPUT_FILE_DIRECTORY = %s\n", config.input_file_directory); 
         fprintf(stdout, "   - INPUT_FILE_DIRECTORY = %s\n", config.input_file_directory);

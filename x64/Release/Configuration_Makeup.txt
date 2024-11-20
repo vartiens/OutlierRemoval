@@ -1,5 +1,6 @@
-INPUT_FILE_DIRECTORY = D:\kjs\source\ETRI_Resource\Raw\0711_600_frames\Practice-600
-OUTPUT_FILE_DIRECTORY = D:\kjs\source\ETRI_Resource\Raw\0711_600_frames\Practice-600\Outliers_Removed
+ASSET_NAME = Makeup
+INPUT_FILE_DIRECTORY = D:\kjs\source\ETRI_Resource\Raw\0711_600_frames\Makeup-600
+OUTPUT_FILE_DIRECTORY = D:\kjs\source\ETRI_Resource\Raw\0711_600_frames\Makeup-600\Outliers_Removed
 N_NEAREST_POINTS_TO_FIND = 100
 STD_DEV_INTERVAL_FACTOR = 1.25
 OUTPUT_TEXTURE_YUV = 1

@@ -4,6 +4,7 @@
 #include<fstream>
 #include<Windows.h>
 #include "glm/glm.hpp"
+#include <string>
 
 // If true, delete outlier colors
 // Retain original colors otherwise
@@ -11,7 +12,10 @@
 
 #define TYP double // For testing
 
+using namespace std;
+
 struct Config {
+    char assetName[256];
     char config_filename[256];
     char input_file_directory[256], output_file_directory[256], frame_directory[256];//, filename_prefix[256];
     int n_nearest_points_to_find;
@@ -130,7 +134,7 @@ struct Unprojected_Points {
     void reset();
     int read_points(std::vector<int>& ref_images, Config& config);
     int readPointsYUV(std::vector<int>& ref_images, Config& config, int frame_id);
-    void readCameras();
+    void readCameras(Config& config);
 };
 
 enum Command_Line_Processing_Result {
