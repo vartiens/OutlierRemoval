@@ -7,7 +7,7 @@
 
 // If true, delete outlier colors
 // Retain original colors otherwise
-#define DISCARD_COLOR true
+#define DISCARD_COLOR false
 
 #define TYP double // For testing
 

@@ -600,14 +600,18 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     return 1;
 }
 
-int RGBD_Image_Filtering::process_each_frame(int frame_id) {
+int RGBD_Image_Filtering::process_each_frame(int run_id) {
     static __int64 _start, _freq, _end;
     float _compute_time;
-    fprintf(stdout, "  [process_each_frame] started to process frame #%d\n", frame_id);
+    
     CHECK_TIME_START(_start, _freq);
-    sprintf(config.frame_directory, "fr_%05d", frame_id);
-    for (int run_id = 0; run_id < config.number_of_runs; run_id++)
+    
+    //for (int run_id = 0; run_id < config.number_of_runs; run_id++)
+    for (int frame_id = config.frame_start; frame_id < config.frame_start + config.n_frames; frame_id++) {
+        fprintf(stdout, "  [process_each_frame] started to process frame #%d\n", frame_id);
+        sprintf(config.frame_directory, "fr_%05d", frame_id);
         process_each_run(frame_id, config.ref_images_in_run[run_id]);
+    }
     CHECK_TIME_END(_start, _end, _freq, _compute_time);
     fprintf(stdout, "  [process_each_frame] finished to process frame (total time =%.2fms)\n", _compute_time);
     return 1;
@@ -620,8 +624,11 @@ void RGBD_Image_Filtering::set_config_file(char* filename) {
 int RGBD_Image_Filtering::process_rgbd_image_filtering() {
     fprintf(stdout, "[process_rgbd_image_filtering] started with config file = %s\n", config.config_filename);
     read_configuration_file(config.config_filename);
-    for (int frame_id = config.frame_start; frame_id < config.frame_start + config.n_frames; frame_id++) {
+    /*for (int frame_id = config.frame_start; frame_id < config.frame_start + config.n_frames; frame_id++) {
         process_each_frame(frame_id);
+    }*/
+    for (int run_id = 0; run_id < config.number_of_runs; run_id++) {
+        process_each_frame(run_id);
     }
     fprintf(stdout, "[process_rgbd_image_filtering] finished\n");
     return 1;
