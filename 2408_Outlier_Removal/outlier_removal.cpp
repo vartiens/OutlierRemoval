@@ -20,7 +20,7 @@ void Unprojected_Points::reset() {
 void Unprojected_Points::readCameras(Config& config)
 {
     std::ifstream jsonReader;
-    string cameraFile = "cameras/" + string(config.assetName) + ".json";
+    string cameraFile = "assets/cameras/" + string(config.assetName) + ".json";
     jsonReader.open(cameraFile);
 
     Json::Value jsonInfo;
