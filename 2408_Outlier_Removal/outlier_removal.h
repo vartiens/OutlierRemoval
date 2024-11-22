@@ -5,6 +5,7 @@
 #include<Windows.h>
 #include "glm/glm.hpp"
 #include<cuda_runtime.h>
+#include<device_launch_parameters.h>
 
 // If true, delete outlier colors
 // Retain original colors otherwise
@@ -116,6 +117,7 @@ struct Cameras {
 constexpr int datSize = 1920 * 1080;
 constexpr int xLen = 1920;
 constexpr int yLen = 1080;
+constexpr int tbSize = 960; // Half of xLen, just some arbitrary number < 1024
 
 struct Unprojected_Points {
     int n_points, n_outlier_points;

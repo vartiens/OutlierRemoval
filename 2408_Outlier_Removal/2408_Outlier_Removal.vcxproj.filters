@@ -32,14 +32,16 @@
     <ClCompile Include="outlier_removal_main.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
-    <ClCompile Include="outlier_removal.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
     <ClCompile Include="kd_tree_point_cloud.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
     <ClCompile Include="jsoncpp.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <CudaCompile Include="outlier_removal.cu">
+      <Filter>소스 파일</Filter>
+    </CudaCompile>
   </ItemGroup>
 </Project>

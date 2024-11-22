@@ -38,6 +38,7 @@ public:
     void reset_kd_tree();
     void set_unprojected_points(const std::vector<Vec3f>& point_wc, int n_pixels);
     void build_kd_tree();
+    size_t getLength();
     std::vector<int> find_k_nearest_pixels(const Vec3f& query_point, int k, float& max_distance2) const;
     //int compute_average_distance_to_k_nearest_pixels(const Vec3f& query_point,
     //    int k, float& ave_distance) const;

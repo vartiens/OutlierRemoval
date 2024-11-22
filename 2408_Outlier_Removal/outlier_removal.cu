@@ -3,6 +3,7 @@
 #include "outlier_removal.h"
 #include "measure_cpu_time.h"
 #include "json/json.h"
+using MaxHeap = std::priority_queue<std::pair<float, int>>;
 
 Cameras cameras[21];
 
@@ -307,34 +308,122 @@ std::vector<int> RGBD_Image_Filtering::find_k_nearest_pixels(const Vec3f& p, int
     return kd_tree.find_k_nearest_pixels(p, k, max_distance2);
 }
 
-void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
-    for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index++) {
-        int n_points_counted = 0;
-        float max_distance2;
-        double sum_of_distances = 0.0;
+// Where does kd_tree_nodes come from?
+__global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
+    MaxHeap& max_heap, Kd_Tree_Node* kd_tree_nodes, int kdSize)
+{
+    if (kd_tree_node_index == -1 || kd_tree_node_index >= kdSize) return;
 
-        // 찾으려는 점, 찾을 개수(k+1), 최대 거리(제곱)
-        std::vector<int> nearest_points = find_k_nearest_pixels(unprojected_points.point_wc[query_point_index],
-            config.n_nearest_points_to_find + 1, max_distance2);
-        for (auto iter = nearest_points.begin(); iter != nearest_points.end(); iter++) {
-            if (*iter == query_point_index) continue;
-            double axis_distance[3];
-            for (int i = 0; i < 3; i++)
-                axis_distance[i]
-                = unprojected_points.point_wc[*iter][i] - unprojected_points.point_wc[query_point_index][i];
-            sum_of_distances += sqrt(axis_distance[0] * axis_distance[0] + axis_distance[1] * axis_distance[1]
-                + axis_distance[2] * axis_distance[2]);
-            n_points_counted++;
-        }
-        if (n_points_counted != config.n_nearest_points_to_find) { // TODO:  modify
-            fprintf(stderr, "^^^ ERROR: %d != %d\n", n_points_counted, config.n_nearest_points_to_find);
-            printf("qu = %d\n", query_point_index);
-            for (auto iter = nearest_points.begin(); iter != nearest_points.end(); iter++) {
-                printf("%d\n", *iter);
-            }
-        }
-        unprojected_points.ave_distance[query_point_index] = sum_of_distances / n_points_counted;
+    int threadID = blockDim.x * blockIdx.x + threadIdx.x;
+    float3 query_point = points[threadID];
+
+    const Kd_Tree_Node& kd_tree_node = kd_tree_nodes[kd_tree_node_index];
+    const float3& median = points[kd_tree_node.unprojected_pixel_index];
+
+    const float distance2 = (query_point.x - median.x) * (query_point.x - median.x) + (query_point.y - median.y) * (query_point.y - median.y) + (query_point.z - median.z) * (query_point.z - median.z);
+    max_heap.emplace(distance2, kd_tree_node.unprojected_pixel_index);
+
+    if (max_heap.size() > k) {
+        max_heap.pop();
     }
+
+    bool isLower;
+    switch (kd_tree_node.partitioning_axis)
+    {
+        case 0: isLower = query_point.x < median.x;
+        case 1: isLower = query_point.y < median.y;
+        case 2: isLower = query_point.z < median.z;
+    }
+    
+    if (isLower) {
+        findNearestKernel <<< 1, 1 >>> (kd_tree_node.left_child_index, points, k, max_heap, kd_tree_nodes, kdSize);
+    }
+    else {
+        findNearestKernel <<< 1, 1 >>> (kd_tree_node.right_child_index, points, k, max_heap, kd_tree_nodes, kdSize);
+    }
+
+    float dist2sib;
+    switch (kd_tree_node.partitioning_axis)
+    {
+        case 0: isLower = median.x - query_point.x;
+        case 1: isLower = median.y - query_point.y;
+        case 2: isLower = median.z - query_point.z;
+    }
+    
+    if (max_heap.top().first > dist2sib * dist2sib) {
+        if (isLower) {
+            findNearestKernel <<< 1, 1 >>> (kd_tree_node.right_child_index, points, k, max_heap, kd_tree_nodes, kdSize);
+        }
+        else {
+            findNearestKernel <<< 1, 1 >>> (kd_tree_node.left_child_index, points, k, max_heap, kd_tree_nodes, kdSize);
+        }
+    }
+}
+
+// 1 block per 1 row, threadIdx.x = column no.
+// avgDist: Memory space to save results, points: copy unprojected_points.point_wc, k: points to find
+__global__ void computeAvgKernel(float* avgDist, float3* points, int k, Kd_Tree_Node* kdNodes, int kdSize)
+{
+    int threadID = blockDim.x * blockIdx.x + threadIdx.x;
+    int n_points_counted = 0;
+    float max_distance2;
+    double sum_of_distances = 0.0;
+
+    // 찾으려는 점, 찾을 개수(k+1), 최대 거리(제곱)
+    // Find nearest points
+    std::vector<int> nearest_points; // This is not available as well
+    MaxHeap queue; // TODO: How to handle this MaxHeap? It's not usable on GPU (seems)
+
+    // 시작: 노드 인덱스 0, 찾을 점, 찾을 개수(k+1)
+    findNearestKernel <<< 1, 1 >>> (0, points, k + 1, queue, kdNodes, kdSize);
+    std::vector<int> result(queue.size());
+    max_distance2 = 0;
+    for (int i = 0; i < result.size(); i++) {
+        const auto& p = queue.top();
+        result[i] = p.second;
+        max_distance2 = max_distance2 < p.first ? p.first : max_distance2;
+        queue.pop();
+    }
+    nearest_points = result;
+
+    for (auto iter = nearest_points.begin(); iter != nearest_points.end(); iter++) {
+        if (*iter == threadID) continue;
+        double axis_distance[3] = { points[*iter].x - points[threadID].x, points[*iter].y - points[threadID].y, points[*iter].z - points[threadID].z };
+        sum_of_distances += sqrt(axis_distance[0] * axis_distance[0] + axis_distance[1] * axis_distance[1]
+            + axis_distance[2] * axis_distance[2]);
+        n_points_counted++;
+    }
+    if (n_points_counted != k) {
+        fprintf(stderr, "^^^ ERROR: %d != %d\n", n_points_counted, k);
+        printf("qu = %d\n", threadID);
+        for (auto iter = nearest_points.begin(); iter != nearest_points.end(); iter++) {
+            printf("%d\n", *iter);
+        }
+    }
+    avgDist[threadID] = sum_of_distances / n_points_counted;
+}
+
+void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
+    // Run kernel & get/set datas between GPU & CPU
+    // Malloc avgDist & points
+    // Result is saved in unprojected_points.ave_distance
+
+    float* results;
+    cudaMalloc(&results, datSize * sizeof(float));
+    float3* pts;
+    cudaMalloc(&pts, datSize * sizeof(float3));
+    size_t ptSize = unprojected_points.point_wc.size() * sizeof(Vec3f); // Alignment is same as float3, hope it works
+    cudaMemcpy(pts, unprojected_points.point_wc.data(), ptSize, cudaMemcpyHostToDevice);
+    Kd_Tree_Node* kdt;
+    cudaMalloc(&kdt, kd_tree.getLength() * sizeof(Kd_Tree_Node));
+
+    computeAvgKernel <<< datSize / tbSize, tbSize >>> (results, pts, config.n_nearest_points_to_find, kdt, kd_tree.getLength());
+    cudaDeviceSynchronize();
+
+    cudaMemcpy(unprojected_points.ave_distance.data(), results, ptSize, cudaMemcpyDeviceToHost);
+    cudaFree(results);
+    cudaFree(pts);
+    cudaFree(kdt);
 }
 
 void RGBD_Image_Filtering::compute_average_and_standard_deviation_of_average_distances() {
