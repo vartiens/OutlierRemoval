@@ -1,6 +1,10 @@
 #pragma once
 
 #include "base_types.h"
+#include<cuda_runtime.h>
+
+#define SWAP(a, b, tmp) (tmp) = (a); (a) = (b); (b) = (tmp);
+constexpr int ptsToFind = 100;
 
 inline float squared_distance(const Vec3f& p1, const Vec3f& p2) {
     float tmp_flt = (p1[0] - p2[0]) * (p1[0] - p2[0]) + (p1[1] - p2[1]) * (p1[1] - p2[1]) 
@@ -15,6 +19,16 @@ struct Kd_Tree_Node {
     int right_child_index;
 
     Kd_Tree_Node() : partitioning_axis(-1), unprojected_pixel_index(-1), left_child_index(-1), right_child_index(-1) {}
+};
+
+struct _mhElement { // For whatever reason they use this
+    float first;
+    int second;
+};
+
+struct gpuMaxHeap { // One element of a maxheap
+    int botIdx = 0; // Index of bot + 1
+    _mhElement datas[ptsToFind + 2]; // Index of top is always 0
 };
 
 #define DO_SELECT_FOR_PERFORMANCE 1

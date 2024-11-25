@@ -303,14 +303,32 @@ void RGBD_Image_Filtering::build_kd_tree() {
     kd_tree.build_kd_tree();
 }
 
+// Need to delete this
 std::vector<int> RGBD_Image_Filtering::find_k_nearest_pixels(const Vec3f& p, int k,
     float& max_distance2) const {
     return kd_tree.find_k_nearest_pixels(p, k, max_distance2);
 }
 
+__global__ void pop(gpuMaxHeap* mh/*, _mhElement* ret*/) // Returns through *ret, seems like not used
+{
+    //*ret = mh->datas[0];
+    mh->botIdx--;
+    for (int i = 0; i < mh->botIdx; i++)
+        mh->datas[i] = mh->datas[i + 1];
+}
+
+__global__ void emplace(gpuMaxHeap* mh, float f, int i) // Must make this into non-member function
+{
+    _mhElement x{ f, i };
+    int tmpIdx = mh->botIdx - 1;
+    mh->datas[mh->botIdx++] = x;
+    _mhElement tmp{};
+    while (tmpIdx >= 0 && x.first >= mh->datas[tmpIdx].first) { SWAP(x, mh->datas[tmpIdx], tmp) tmpIdx--; }
+}
+
 // Where does kd_tree_nodes come from?
 __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
-    MaxHeap& max_heap, Kd_Tree_Node* kd_tree_nodes, int kdSize)
+    gpuMaxHeap* max_heap, Kd_Tree_Node* kd_tree_nodes, int kdSize)
 {
     if (kd_tree_node_index == -1 || kd_tree_node_index >= kdSize) return;
 
@@ -321,10 +339,10 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
     const float3& median = points[kd_tree_node.unprojected_pixel_index];
 
     const float distance2 = (query_point.x - median.x) * (query_point.x - median.x) + (query_point.y - median.y) * (query_point.y - median.y) + (query_point.z - median.z) * (query_point.z - median.z);
-    max_heap.emplace(distance2, kd_tree_node.unprojected_pixel_index);
+    emplace <<< 1, 1 >>> (max_heap, distance2, kd_tree_node.unprojected_pixel_index);
 
-    if (max_heap.size() > k) {
-        max_heap.pop();
+    if (max_heap->botIdx > k) {
+        pop <<< 1, 1 >>> (max_heap);
     }
 
     bool isLower;
@@ -350,7 +368,7 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
         case 2: isLower = median.z - query_point.z;
     }
     
-    if (max_heap.top().first > dist2sib * dist2sib) {
+    if (max_heap->datas[0].first > dist2sib * dist2sib) {
         if (isLower) {
             findNearestKernel <<< 1, 1 >>> (kd_tree_node.right_child_index, points, k, max_heap, kd_tree_nodes, kdSize);
         }
@@ -365,28 +383,30 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
 __global__ void computeAvgKernel(float* avgDist, float3* points, int k, Kd_Tree_Node* kdNodes, int kdSize)
 {
     int threadID = blockDim.x * blockIdx.x + threadIdx.x;
-    int n_points_counted = 0;
+    int n_points_counted = 1;
     float max_distance2;
     double sum_of_distances = 0.0;
 
     // 찾으려는 점, 찾을 개수(k+1), 최대 거리(제곱)
     // Find nearest points
-    std::vector<int> nearest_points; // This is not available as well
-    MaxHeap queue; // TODO: How to handle this MaxHeap? It's not usable on GPU (seems)
+    gpuMaxHeap queue; // New type for GPU usage
 
     // 시작: 노드 인덱스 0, 찾을 점, 찾을 개수(k+1)
-    findNearestKernel <<< 1, 1 >>> (0, points, k + 1, queue, kdNodes, kdSize);
-    std::vector<int> result(queue.size());
+    findNearestKernel <<< 1, 1 >>> (0, points, k + 1, &queue, kdNodes, kdSize);
+    //thrust::device_vector<int> nearestPts(queue.botIdx);
+    int nearestPts[ptsToFind];
+    
+    // nearestPts does not need popping, I assume
     max_distance2 = 0;
-    for (int i = 0; i < result.size(); i++) {
-        const auto& p = queue.top();
-        result[i] = p.second;
+    for (int i = 0; i < queue.botIdx; i++) {
+        const auto& p = queue.datas[0];
+        nearestPts[i] = p.second;
         max_distance2 = max_distance2 < p.first ? p.first : max_distance2;
-        queue.pop();
+        pop <<< 1, 1 >>> (&queue);
     }
-    nearest_points = result;
 
-    for (auto iter = nearest_points.begin(); iter != nearest_points.end(); iter++) {
+    // What is this?
+    /*for (auto iter = nearestPts.begin(); iter != nearestPts.end(); iter++) {
         if (*iter == threadID) continue;
         double axis_distance[3] = { points[*iter].x - points[threadID].x, points[*iter].y - points[threadID].y, points[*iter].z - points[threadID].z };
         sum_of_distances += sqrt(axis_distance[0] * axis_distance[0] + axis_distance[1] * axis_distance[1]
@@ -394,12 +414,12 @@ __global__ void computeAvgKernel(float* avgDist, float3* points, int k, Kd_Tree_
         n_points_counted++;
     }
     if (n_points_counted != k) {
-        fprintf(stderr, "^^^ ERROR: %d != %d\n", n_points_counted, k);
+        printf("^^^ ERROR: %d != %d\n", n_points_counted, k);
         printf("qu = %d\n", threadID);
-        for (auto iter = nearest_points.begin(); iter != nearest_points.end(); iter++) {
+        for (auto iter = nearestPts.begin(); iter != nearestPts.end(); iter++) {
             printf("%d\n", *iter);
         }
-    }
+    }*/
     avgDist[threadID] = sum_of_distances / n_points_counted;
 }
 
