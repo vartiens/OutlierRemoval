@@ -54,6 +54,7 @@ public:
     void build_kd_tree();
     size_t getLength();
     std::vector<int> find_k_nearest_pixels(const Vec3f& query_point, int k, float& max_distance2) const;
+    Kd_Tree_Node* getTreePtr() { return kd_tree_nodes.data(); }
     //int compute_average_distance_to_k_nearest_pixels(const Vec3f& query_point,
     //    int k, float& ave_distance) const;
 };

@@ -117,7 +117,7 @@ struct Cameras {
 constexpr int datSize = 1920 * 1080;
 constexpr int xLen = 1920;
 constexpr int yLen = 1080;
-constexpr int tbSize = 960; // Half of xLen, just some arbitrary number < 1024
+constexpr int tbSize = 960; // Half of xLen(= 960), just some arbitrary number < 1024
 
 struct Unprojected_Points {
     int n_points, n_outlier_points;
