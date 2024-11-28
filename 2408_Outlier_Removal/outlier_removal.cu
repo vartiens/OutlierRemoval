@@ -332,62 +332,86 @@ __global__ void emplace(gpuMaxHeap* mh, float f, int i) // Must make this into n
 __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
     gpuMaxHeap* maxHeaps, Kd_Tree_Node* kd_tree_nodes, int kdSize)
 {
-    if (kd_tree_node_index == -1 || kd_tree_node_index >= kdSize) return;
-
+    // Fixed per thread
     int threadID = blockDim.x * blockIdx.x + threadIdx.x;
-    float3 query_point = points[threadID];
+    float3* query_point = &points[threadID];
     gpuMaxHeap* max_heap = &maxHeaps[threadID];
 
-    const Kd_Tree_Node* kd_tree_node = &kd_tree_nodes[kd_tree_node_index];
-    const float3* median = &points[kd_tree_node->unprojected_pixel_index];
+    // Depends on node index
+    int curKdNIndex = kd_tree_node_index, mIdx = 0;
+    float dist2 = 0;
+    float3* median;
+    Kd_Tree_Node* kd_tree_node;
+    _mhElement x{}, tmp{};
+    int tmpIdx;
 
-    const float distance2 = (query_point.x - median->x) * (query_point.x - median->x) + (query_point.y - median->y) * (query_point.y - median->y) + (query_point.z - median->z) * (query_point.z - median->z);
-    //emplace <<< 1, 1 >>> (max_heap, distance2, kd_tree_node->unprojected_pixel_index);
-    _mhElement x{ distance2, kd_tree_node->unprojected_pixel_index };
-    int tmpIdx = max_heap->botIdx - 1;
-    max_heap->datas[max_heap->botIdx++] = x;
-    _mhElement tmp{};
-    while (tmpIdx >= 0 && x.first >= max_heap->datas[tmpIdx].first) { SWAP(x, max_heap->datas[tmpIdx], tmp) tmpIdx--; }
-
-    if (max_heap->botIdx > k) {
-        //pop <<< 1, 1 >>> (max_heap);
-        max_heap->botIdx--;
-        for (int i = 0; i < max_heap->botIdx; i++)
-            max_heap->datas[i] = max_heap->datas[i + 1];
-    }
-
-    bool isLower;
-    switch (kd_tree_node->partitioning_axis)
-    {
-        case 0: isLower = query_point.x < median->x;
-        case 1: isLower = query_point.y < median->y;
-        case 2: isLower = query_point.z < median->z;
-    }
+    // Start with current index already inside
+    float stack[500] = { curKdNIndex }; // idk how much it would need
+    int stacksize = 1;
     
-    if (isLower) {
-        findNearestKernel <<< 1, 1 >>> (kd_tree_node->left_child_index, points, k, max_heap, kd_tree_nodes, kdSize);
-    }
-    else {
-        findNearestKernel <<< 1, 1 >>> (kd_tree_node->right_child_index, points, k, max_heap, kd_tree_nodes, kdSize);
-    }
-
-    float dist2sib;
-    switch (kd_tree_node->partitioning_axis)
+    while (stacksize > 0) // Not empty
     {
-        case 0: dist2sib = median->x - query_point.x;
-        case 1: dist2sib = median->y - query_point.y;
-        case 2: dist2sib = median->z - query_point.z;
-    }
-    
-    if (max_heap->datas[0].first > dist2sib * dist2sib) {
+        curKdNIndex = stack[--stacksize]; // Pop from stack
+        if (curKdNIndex == -1 || curKdNIndex >= kdSize) continue;
+
+        kd_tree_node = &kd_tree_nodes[curKdNIndex];
+        mIdx = kd_tree_node->unprojected_pixel_index;
+        median = &points[mIdx];
+
+        dist2 = (query_point->x - median->x) * (query_point->x - median->x) + (query_point->y - median->y) * (query_point->y - median->y) + (query_point->z - median->z) * (query_point->z - median->z);
+
+        // Emplace to maxheap
+        x.first = dist2; x.second = mIdx;
+        tmpIdx = max_heap->botIdx - 1;
+        max_heap->datas[max_heap->botIdx++] = x;
+        while (tmpIdx >= 0 && x.first >= max_heap->datas[tmpIdx].first) { SWAP(x, max_heap->datas[tmpIdx], tmp) tmpIdx--; }
+
+        // Pop from maxheap
+        if (max_heap->botIdx > k) {
+            max_heap->botIdx--;
+            for (int i = 0; i < max_heap->botIdx; i++)
+                max_heap->datas[i] = max_heap->datas[i + 1];
+        }
+
+        // Exit conditions
+        bool isLower;
+        switch (kd_tree_node->partitioning_axis)
+        {
+            case 0: isLower = query_point->x < median->x;
+            case 1: isLower = query_point->y < median->y;
+            case 2: isLower = query_point->z < median->z;
+        }
+
+        // This part goes later, so push them first
+        float dist2sib;
+        switch (kd_tree_node->partitioning_axis)
+        {
+            case 0: dist2sib = median->x - query_point->x;
+            case 1: dist2sib = median->y - query_point->y;
+            case 2: dist2sib = median->z - query_point->z;
+        }
+
+        if (max_heap->datas[0].first > dist2sib * dist2sib) {
+            if (isLower) {
+                stack[stacksize++] = kd_tree_node->right_child_index; // Push to stack
+            }
+            else {
+                stack[stacksize++] = kd_tree_node->left_child_index;
+            }
+        }
+
+        // This part goes first, so push them later
         if (isLower) {
-            findNearestKernel <<< 1, 1 >>> (kd_tree_node->right_child_index, points, k, max_heap, kd_tree_nodes, kdSize);
+            stack[stacksize++] = kd_tree_node->left_child_index;
         }
         else {
-            findNearestKernel <<< 1, 1 >>> (kd_tree_node->left_child_index, points, k, max_heap, kd_tree_nodes, kdSize);
+            stack[stacksize++] = kd_tree_node->right_child_index;
         }
     }
+
+    printf("%d sexsex ", threadID);
 }
+
 
 // 1 block per 1 row, threadIdx.x = column no.
 // avgDist: Memory space to save results, points: copy unprojected_points.point_wc, k: points to find
@@ -456,13 +480,12 @@ void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
     size_t mhSize = datSize * sizeof(gpuMaxHeap);
     cudaMalloc(&gpuMH, mhSize);
 
-    cudaDeviceSetLimit(cudaLimitDevRuntimePendingLaunchCount, 1234321); // Originally 2048
-
     // 시작: 노드 인덱스 0, 찾을 점, 찾을 개수(k+1)
     // WHY WON'T YOU RUN
-    // Originally 100 -> Now 20, something is so off they can't match the point count
+    // Point count: originally 100 -> Now 1
     findNearestKernel <<< datSize / tbSize, tbSize >>> (0, pts, config.n_nearest_points_to_find + 1, gpuMH, kdt, kd_tree.getLength());
     cudaDeviceSynchronize();
+    printf("asdf");
     computeAvgKernel <<< datSize / tbSize, tbSize >>> (results, pts, config.n_nearest_points_to_find, kdt, gpuMH);
     cudaDeviceSynchronize();
 
