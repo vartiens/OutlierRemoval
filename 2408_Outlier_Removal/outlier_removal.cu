@@ -309,6 +309,8 @@ std::vector<int> RGBD_Image_Filtering::find_k_nearest_pixels(const Vec3f& p, int
     return kd_tree.find_k_nearest_pixels(p, k, max_distance2);
 }
 
+// These two would have to go
+// Somehow DP is not working
 __global__ void pop(gpuMaxHeap* mh/*, _mhElement* ret*/) // Returns through *ret, seems like not used
 {
     //*ret = mh->datas[0];
@@ -340,10 +342,18 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
     const float3* median = &points[kd_tree_node->unprojected_pixel_index];
 
     const float distance2 = (query_point.x - median->x) * (query_point.x - median->x) + (query_point.y - median->y) * (query_point.y - median->y) + (query_point.z - median->z) * (query_point.z - median->z);
-    emplace <<< 1, 1 >>> (max_heap, distance2, kd_tree_node->unprojected_pixel_index);
+    //emplace <<< 1, 1 >>> (max_heap, distance2, kd_tree_node->unprojected_pixel_index);
+    _mhElement x{ distance2, kd_tree_node->unprojected_pixel_index };
+    int tmpIdx = max_heap->botIdx - 1;
+    max_heap->datas[max_heap->botIdx++] = x;
+    _mhElement tmp{};
+    while (tmpIdx >= 0 && x.first >= max_heap->datas[tmpIdx].first) { SWAP(x, max_heap->datas[tmpIdx], tmp) tmpIdx--; }
 
     if (max_heap->botIdx > k) {
-        pop <<< 1, 1 >>> (max_heap);
+        //pop <<< 1, 1 >>> (max_heap);
+        max_heap->botIdx--;
+        for (int i = 0; i < max_heap->botIdx; i++)
+            max_heap->datas[i] = max_heap->datas[i + 1];
     }
 
     bool isLower;
@@ -364,9 +374,9 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
     float dist2sib;
     switch (kd_tree_node->partitioning_axis)
     {
-        case 0: isLower = median->x - query_point.x;
-        case 1: isLower = median->y - query_point.y;
-        case 2: isLower = median->z - query_point.z;
+        case 0: dist2sib = median->x - query_point.x;
+        case 1: dist2sib = median->y - query_point.y;
+        case 2: dist2sib = median->z - query_point.z;
     }
     
     if (max_heap->datas[0].first > dist2sib * dist2sib) {
@@ -398,14 +408,12 @@ __global__ void computeAvgKernel(float* avgDist, float3* points, int k, Kd_Tree_
     // nearestPts does not need popping, I assume
     max_distance2 = 0;
     for (int i = 0; i < queue->botIdx; i++) {
-        const auto& p = queue->datas[0];
+        const auto& p = queue->datas[i]; // datas[0] -> datas[i]
         nearestPts[i] = p.second;
         max_distance2 = max_distance2 < p.first ? p.first : max_distance2;
-        pop <<< 1, 1 >>> (queue);
+        //pop <<< 1, 1 >>> (queue); // No need to pop - queue is sorted automatically (supposedly)
     }
 
-    // What is this?
-    // What exactly does begin, end & iter do?
     //for (auto iter = nearestPts.begin(); iter != nearestPts.end(); iter++) {
     int ix = 0;
     for (int& iter : nearestPts) {
@@ -417,7 +425,7 @@ __global__ void computeAvgKernel(float* avgDist, float3* points, int k, Kd_Tree_
         n_points_counted++;
     }
 
-    if (false && n_points_counted != k) { // Turn off error check, for now
+    if (n_points_counted != k) {
         printf("^^^ ERROR: %d != %d\n", n_points_counted, k);
         printf("qu = %d\n", threadID);
         for (int i = 0; i < queue->botIdx; i++) {
@@ -448,10 +456,11 @@ void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
     size_t mhSize = datSize * sizeof(gpuMaxHeap);
     cudaMalloc(&gpuMH, mhSize);
 
-    cudaDeviceSetLimit(cudaLimitDevRuntimePendingLaunchCount, 65536); // Originally 2048
+    cudaDeviceSetLimit(cudaLimitDevRuntimePendingLaunchCount, 1234321); // Originally 2048
 
     // 시작: 노드 인덱스 0, 찾을 점, 찾을 개수(k+1)
     // WHY WON'T YOU RUN
+    // Originally 100 -> Now 20, something is so off they can't match the point count
     findNearestKernel <<< datSize / tbSize, tbSize >>> (0, pts, config.n_nearest_points_to_find + 1, gpuMH, kdt, kd_tree.getLength());
     cudaDeviceSynchronize();
     computeAvgKernel <<< datSize / tbSize, tbSize >>> (results, pts, config.n_nearest_points_to_find, kdt, gpuMH);
