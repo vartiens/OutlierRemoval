@@ -346,9 +346,10 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
     int tmpIdx;
 
     // Start with current index already inside
-    float stack[500] = { curKdNIndex }; // idk how much it would need
+    int stack[500] = { curKdNIndex }; // idk how much it would need
     int stacksize = 1;
     
+    // Why is the data duped? idk
     while (stacksize > 0) // Not empty
     {
         curKdNIndex = stack[--stacksize]; // Pop from stack
@@ -362,9 +363,9 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
 
         // Emplace to maxheap
         x.first = dist2; x.second = mIdx;
-        tmpIdx = max_heap->botIdx - 1;
+        tmpIdx = max_heap->botIdx;
         max_heap->datas[max_heap->botIdx++] = x;
-        while (tmpIdx >= 0 && x.first >= max_heap->datas[tmpIdx].first) { SWAP(x, max_heap->datas[tmpIdx], tmp) tmpIdx--; }
+        while (tmpIdx >= 1 && max_heap->datas[tmpIdx].first >= max_heap->datas[tmpIdx - 1].first) { SWAP(max_heap->datas[tmpIdx], max_heap->datas[tmpIdx - 1], tmp) tmpIdx--; }
 
         // Pop from maxheap
         if (max_heap->botIdx > k) {
@@ -377,18 +378,26 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
         bool isLower;
         switch (kd_tree_node->partitioning_axis)
         {
-            case 0: isLower = query_point->x < median->x;
-            case 1: isLower = query_point->y < median->y;
-            case 2: isLower = query_point->z < median->z;
+            case 0: isLower = query_point->x < median->x; break;
+            case 1: isLower = query_point->y < median->y; break;
+            case 2: isLower = query_point->z < median->z; break;
         }
 
-        // This part goes later, so push them first
+        // This part goes first
+        if (isLower) {
+            stack[stacksize++] = kd_tree_node->left_child_index;
+        }
+        else {
+            stack[stacksize++] = kd_tree_node->right_child_index;
+        }
+
+        // This part goes later
         float dist2sib;
         switch (kd_tree_node->partitioning_axis)
         {
-            case 0: dist2sib = median->x - query_point->x;
-            case 1: dist2sib = median->y - query_point->y;
-            case 2: dist2sib = median->z - query_point->z;
+            case 0: dist2sib = median->x - query_point->x; break;
+            case 1: dist2sib = median->y - query_point->y; break;
+            case 2: dist2sib = median->z - query_point->z; break;
         }
 
         if (max_heap->datas[0].first > dist2sib * dist2sib) {
@@ -400,16 +409,25 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
             }
         }
 
-        // This part goes first, so push them later
-        if (isLower) {
-            stack[stacksize++] = kd_tree_node->left_child_index;
+        /*printf("Current maxheap: ");
+        for (int i = 0; i < max_heap->botIdx; i++)
+        {
+            printf("#%d (%f, %d) / ", i, max_heap->datas[i].first, max_heap->datas[i].second);
         }
-        else {
-            stack[stacksize++] = kd_tree_node->right_child_index;
-        }
+        printf("\n\n");*/
     }
 
-    printf("%d sexsex ", threadID);
+    /*for (int i = 0; i < max_heap->botIdx; i++)
+    {
+        printf("#%d (%f, %d) / ", i, max_heap->datas[i].first, max_heap->datas[i].second);
+    }*/
+    printf("FINAL\n");
+    if (threadID == 0)
+    {
+        for (int i = 0; i < 101; i++)
+            printf("#%d (%f, %d)\n", i, max_heap->datas[i].first, max_heap->datas[i].second);
+    }
+    //printf("%d\n", max_heap->botIdx); // Why are they finding 2 instead of 1? and wtf they are so slow
 }
 
 
@@ -435,7 +453,7 @@ __global__ void computeAvgKernel(float* avgDist, float3* points, int k, Kd_Tree_
         const auto& p = queue->datas[i]; // datas[0] -> datas[i]
         nearestPts[i] = p.second;
         max_distance2 = max_distance2 < p.first ? p.first : max_distance2;
-        //pop <<< 1, 1 >>> (queue); // No need to pop - queue is sorted automatically (supposedly)
+        //pop <<< 1, 1 >>> (queue); // No need to pop - queue is sorted automatically
     }
 
     //for (auto iter = nearestPts.begin(); iter != nearestPts.end(); iter++) {
@@ -485,7 +503,7 @@ void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
     // Point count: originally 100 -> Now 1
     findNearestKernel <<< datSize / tbSize, tbSize >>> (0, pts, config.n_nearest_points_to_find + 1, gpuMH, kdt, kd_tree.getLength());
     cudaDeviceSynchronize();
-    printf("asdf");
+    //system("pause");
     computeAvgKernel <<< datSize / tbSize, tbSize >>> (results, pts, config.n_nearest_points_to_find, kdt, gpuMH);
     cudaDeviceSynchronize();
 
