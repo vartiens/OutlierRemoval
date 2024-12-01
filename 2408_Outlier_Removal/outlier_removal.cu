@@ -334,14 +334,14 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
 {
     // Fixed per thread
     int threadID = blockDim.x * blockIdx.x + threadIdx.x;
-    float3* query_point = &points[threadID];
-    gpuMaxHeap* max_heap = &maxHeaps[threadID];
+    float3 query_point = points[threadID];
+    gpuMaxHeap max_heap;
 
     // Depends on node index
     int curKdNIndex = kd_tree_node_index, mIdx = 0;
     float dist2 = 0;
-    float3* median;
-    Kd_Tree_Node* kd_tree_node;
+    float3 median;
+    Kd_Tree_Node kd_tree_node = kd_tree_nodes[curKdNIndex];
     _mhElement x{}, tmp{};
     int tmpIdx;
 
@@ -355,126 +355,122 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
         curKdNIndex = stack[--stacksize]; // Pop from stack
         if (curKdNIndex == -1 || curKdNIndex >= kdSize) continue;
 
-        kd_tree_node = &kd_tree_nodes[curKdNIndex];
-        mIdx = kd_tree_node->unprojected_pixel_index;
-        median = &points[mIdx];
+        kd_tree_node = kd_tree_nodes[curKdNIndex];
+        mIdx = kd_tree_node.unprojected_pixel_index;
+        median = points[mIdx];
 
-        dist2 = (query_point->x - median->x) * (query_point->x - median->x) + (query_point->y - median->y) * (query_point->y - median->y) + (query_point->z - median->z) * (query_point->z - median->z);
+        dist2 = (query_point.x - median.x) * (query_point.x - median.x) + (query_point.y - median.y) * (query_point.y - median.y) + (query_point.z - median.z) * (query_point.z - median.z);
 
         // Emplace to maxheap
         x.first = dist2; x.second = mIdx;
-        tmpIdx = max_heap->botIdx;
-        max_heap->datas[max_heap->botIdx++] = x;
-        while (tmpIdx >= 1 && max_heap->datas[tmpIdx].first >= max_heap->datas[tmpIdx - 1].first) { SWAP(max_heap->datas[tmpIdx], max_heap->datas[tmpIdx - 1], tmp) tmpIdx--; }
+        tmpIdx = max_heap.botIdx;
+        max_heap.datas[max_heap.botIdx++] = x;
+        // This is very slow - maybe use shared mem for max_heap?
+        while (tmpIdx >= 1 && max_heap.datas[tmpIdx].first >= max_heap.datas[tmpIdx - 1].first) { SWAP(max_heap.datas[tmpIdx], max_heap.datas[tmpIdx - 1], tmp) tmpIdx--; }
 
         // Pop from maxheap
-        if (max_heap->botIdx > k) {
-            max_heap->botIdx--;
-            for (int i = 0; i < max_heap->botIdx; i++)
-                max_heap->datas[i] = max_heap->datas[i + 1];
+        if (max_heap.botIdx > k) {
+            max_heap.botIdx--;
+            for (int i = 0; i < max_heap.botIdx; i++)
+                max_heap.datas[i] = max_heap.datas[i + 1];
         }
 
         // Exit conditions
         bool isLower;
-        switch (kd_tree_node->partitioning_axis)
+        switch (kd_tree_node.partitioning_axis)
         {
-            case 0: isLower = query_point->x < median->x; break;
-            case 1: isLower = query_point->y < median->y; break;
-            case 2: isLower = query_point->z < median->z; break;
+            case 0: isLower = query_point.x < median.x; break;
+            case 1: isLower = query_point.y < median.y; break;
+            case 2: isLower = query_point.z < median.z; break;
         }
 
         // This part goes first
         if (isLower) {
-            stack[stacksize++] = kd_tree_node->left_child_index;
+            stack[stacksize++] = kd_tree_node.left_child_index;
         }
         else {
-            stack[stacksize++] = kd_tree_node->right_child_index;
+            stack[stacksize++] = kd_tree_node.right_child_index;
         }
 
         // This part goes later
         float dist2sib;
-        switch (kd_tree_node->partitioning_axis)
+        switch (kd_tree_node.partitioning_axis)
         {
-            case 0: dist2sib = median->x - query_point->x; break;
-            case 1: dist2sib = median->y - query_point->y; break;
-            case 2: dist2sib = median->z - query_point->z; break;
+            case 0: dist2sib = median.x - query_point.x; break;
+            case 1: dist2sib = median.y - query_point.y; break;
+            case 2: dist2sib = median.z - query_point.z; break;
         }
 
-        if (max_heap->datas[0].first > dist2sib * dist2sib) {
+        if (max_heap.datas[0].first > dist2sib * dist2sib) {
             if (isLower) {
-                stack[stacksize++] = kd_tree_node->right_child_index; // Push to stack
+                stack[stacksize++] = kd_tree_node.right_child_index; // Push to stack
             }
             else {
-                stack[stacksize++] = kd_tree_node->left_child_index;
+                stack[stacksize++] = kd_tree_node.left_child_index;
             }
         }
 
         /*printf("Current maxheap: ");
-        for (int i = 0; i < max_heap->botIdx; i++)
+        for (int i = 0; i < max_heap.botIdx; i++)
         {
-            printf("#%d (%f, %d) / ", i, max_heap->datas[i].first, max_heap->datas[i].second);
+            printf("#%d (%f, %d) / ", i, max_heap.datas[i].first, max_heap.datas[i].second);
         }
         printf("\n\n");*/
     }
 
-    /*for (int i = 0; i < max_heap->botIdx; i++)
+    // Copy data to global memory
+    maxHeaps[threadID].botIdx = max_heap.botIdx;
+    for (int i = 0; i < max_heap.botIdx; i++)
     {
-        printf("#%d (%f, %d) / ", i, max_heap->datas[i].first, max_heap->datas[i].second);
+        maxHeaps[threadID].datas[i] = max_heap.datas[i];
+    }
+    /*for (int i = 0; i < max_heap.botIdx; i++)
+    {
+        printf("#%d (%f, %d) / ", i, max_heap.datas[i].first, max_heap.datas[i].second);
     }*/
-    printf("FINAL\n");
-    if (threadID == 0)
+    //printf("FINAL\n");
+    /*if (threadID == 0)
     {
         for (int i = 0; i < 101; i++)
-            printf("#%d (%f, %d)\n", i, max_heap->datas[i].first, max_heap->datas[i].second);
-    }
-    //printf("%d\n", max_heap->botIdx); // Why are they finding 2 instead of 1? and wtf they are so slow
+            printf("#%d (%f, %d)\n", i, max_heap.datas[i].first, max_heap.datas[i].second);
+    }*/
+    //printf("%d\n", max_heap.botIdx); // Why are they finding 2 instead of 1? and wtf they are so slow
 }
 
-
-// 1 block per 1 row, threadIdx.x = column no.
 // avgDist: Memory space to save results, points: copy unprojected_points.point_wc, k: points to find
-__global__ void computeAvgKernel(float* avgDist, float3* points, int k, Kd_Tree_Node* kdNodes, gpuMaxHeap* queues)
+__global__ void computeAvgKernel(float* avgDist, float3* points, int k, gpuMaxHeap* queues)
 {
     int threadID = blockDim.x * blockIdx.x + threadIdx.x;
-    int n_points_counted = 1;
+    int n_points_counted = 0;
     float max_distance2;
     double sum_of_distances = 0.0;
 
     // 찾으려는 점, 찾을 개수(k+1), 최대 거리(제곱)
     // Find nearest points
-    gpuMaxHeap* queue = &queues[threadID]; // New type for GPU usage
+    gpuMaxHeap queue = queues[threadID]; // New type for GPU usage
 
-    //thrust::device_vector<int> nearestPts(queue->botIdx);
-    int nearestPts[ptsToFind]; // This has queue->botIdx elements
-    
-    // nearestPts does not need popping, I assume
-    max_distance2 = 0;
-    for (int i = 0; i < queue->botIdx; i++) {
-        const auto& p = queue->datas[i]; // datas[0] -> datas[i]
-        nearestPts[i] = p.second;
-        max_distance2 = max_distance2 < p.first ? p.first : max_distance2;
-        //pop <<< 1, 1 >>> (queue); // No need to pop - queue is sorted automatically
-    }
+    int nearestPts[ptsToFind + 3]; // This has queue.botIdx elements
+    for (int i = 0; i < queue.botIdx; i++)
+        nearestPts[i] = queue.datas[i].second;
 
-    //for (auto iter = nearestPts.begin(); iter != nearestPts.end(); iter++) {
     int ix = 0;
     for (int& iter : nearestPts) {
-        if (ix++ >= queue->botIdx) break; // Array has 103 elements - need to break out
+        if (ix++ >= queue.botIdx) break; // Array has 103 elements - need to break out
         if (iter == threadID) continue;
         double axis_distance[3] = { points[iter].x - points[threadID].x, points[iter].y - points[threadID].y, points[iter].z - points[threadID].z };
-        sum_of_distances += sqrt(axis_distance[0] * axis_distance[0] + axis_distance[1] * axis_distance[1]
-            + axis_distance[2] * axis_distance[2]);
+        sum_of_distances += sqrt(axis_distance[0] * axis_distance[0] + axis_distance[1] * axis_distance[1] + axis_distance[2] * axis_distance[2]);
         n_points_counted++;
     }
 
     if (n_points_counted != k) {
         printf("^^^ ERROR: %d != %d\n", n_points_counted, k);
         printf("qu = %d\n", threadID);
-        for (int i = 0; i < queue->botIdx; i++) {
+        for (int i = 0; i < queue.botIdx; i++) {
             printf("%d\n", nearestPts[i]);
         }
     }
     avgDist[threadID] = sum_of_distances / n_points_counted;
+    printf("[%d]: %f | ", threadID, sum_of_distances);
 }
 
 void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
@@ -500,14 +496,27 @@ void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
 
     // 시작: 노드 인덱스 0, 찾을 점, 찾을 개수(k+1)
     // WHY WON'T YOU RUN
-    // Point count: originally 100 -> Now 1
+    // Point count: originally 100
     findNearestKernel <<< datSize / tbSize, tbSize >>> (0, pts, config.n_nearest_points_to_find + 1, gpuMH, kdt, kd_tree.getLength());
     cudaDeviceSynchronize();
     //system("pause");
-    computeAvgKernel <<< datSize / tbSize, tbSize >>> (results, pts, config.n_nearest_points_to_find, kdt, gpuMH);
+    printf("asdf\n");
+    computeAvgKernel <<< datSize / tbSize, tbSize >>> (results, pts, config.n_nearest_points_to_find, gpuMH);
     cudaDeviceSynchronize();
 
-    cudaMemcpy(unprojected_points.ave_distance.data(), results, ptSize, cudaMemcpyDeviceToHost);
+    // WHAT IS NOT ACCEPTABLE YOU STUPID FUCKING SHIT
+    cudaError_t wewer = cudaMemcpy(&unprojected_points.ave_distance[0], results, datSize * sizeof(float), cudaMemcpyDeviceToHost);
+    printf("RESULT OF MEMCPY = %d\n", wewer);
+
+    // For whatever reason, data is not being transferred to host
+    // WHY
+    /*int sdf = 0;
+    for (float xx : unprojected_points.ave_distance)
+    {
+        printf("%d: %f | ", sdf++, xx);
+    }
+    printf("\n");*/
+
     cudaFree(results);
     cudaFree(pts);
     cudaFree(kdt);
