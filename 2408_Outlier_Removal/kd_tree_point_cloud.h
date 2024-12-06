@@ -28,7 +28,7 @@ struct _mhElement { // For whatever reason they use this
 
 struct gpuMaxHeap { // One element of a maxheap
     int botIdx = 0; // Index of bot + 1
-    _mhElement datas[ptsToFind + 1]; // Index of top is always 0
+    _mhElement datas[ptsToFind + 2]; // Index of top is always 0, Need +2 space - finding k+1 points & another 1 elem.
 };
 
 #define DO_SELECT_FOR_PERFORMANCE 1
