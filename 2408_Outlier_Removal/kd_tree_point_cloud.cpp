@@ -122,43 +122,6 @@ void Kd_Tree::_build_kd_tree(int* indices, int n_points, int axis) {
     }
 }
 
-void Kd_Tree::_find_k_nearest_pixels(int kd_tree_node_index, const Vec3f& query_point, int k,
-    MaxHeap& max_heap) const {
-    if (kd_tree_node_index == -1 || kd_tree_node_index >= kd_tree_nodes.size()) return;
-
-    const Kd_Tree_Node& kd_tree_node = kd_tree_nodes[kd_tree_node_index];
-
-    const Vec3f& median = point_wc[kd_tree_node.unprojected_pixel_index];
-
-    const float distance2 = squared_distance(query_point, median);
-    max_heap.emplace(distance2, kd_tree_node.unprojected_pixel_index);
-
-    if (max_heap.size() > k) {
-        max_heap.pop();
-    }
-
-    // Compare between 2 vectors' X/Y/Z coords
-    // If current point is lower then median, go left else go right
-    const bool isLower = query_point[kd_tree_node.partitioning_axis] < median[kd_tree_node.partitioning_axis];
-    if (isLower) {
-        _find_k_nearest_pixels(kd_tree_node.left_child_index, query_point, k, max_heap);
-    }
-    else {
-        _find_k_nearest_pixels(kd_tree_node.right_child_index, query_point, k, max_heap);
-    }
-
-    // 
-    const float distance_to_siblings = median[kd_tree_node.partitioning_axis] - query_point[kd_tree_node.partitioning_axis];
-    if (max_heap.top().first > distance_to_siblings * distance_to_siblings) {
-        if (isLower) {
-            _find_k_nearest_pixels(kd_tree_node.right_child_index, query_point, k, max_heap);
-        }
-        else {
-            _find_k_nearest_pixels(kd_tree_node.left_child_index, query_point, k, max_heap);
-        }
-    }
-}
-
 void Kd_Tree::reset_kd_tree() {
     kd_tree_nodes.clear();
     point_wc.clear();
@@ -176,43 +139,7 @@ void Kd_Tree::build_kd_tree() {
     _build_kd_tree(indices.data(), n_points, 0);
 }
 
-std::vector<int> Kd_Tree::find_k_nearest_pixels(
-    const Vec3f& query_point, int k, float& max_distance2)
-    const {
-    MaxHeap queue;
-
-    // 시작: 노드 인덱스 0, 찾을 점, 찾을 개수(k+1)
-    // Queue에 찾아놓은 다음 ???
-    _find_k_nearest_pixels(0, query_point, k, queue);
-    std::vector<int> result(queue.size());
-    max_distance2 = 0;
-    for (int i = 0; i < result.size(); i++) {
-        const auto& p = queue.top();
-        result[i] = p.second;
-        max_distance2 = std::max(max_distance2, p.first);
-        queue.pop();
-    }
-    return result;
-}
-
 size_t Kd_Tree::getLength()
 {
     return kd_tree_nodes.size();
 }
-
-//int Kd_Tree::compute_average_distance_to_k_nearest_pixels(const Vec3f& query_point,
-//    int k, float& ave_distance) const {
-//    MaxHeap queue;
-//    _find_k_nearest_pixels(0, query_point, k, queue);
-//
-//    int k_found = queue.size();
-//    if (k_found == 0) return FLT_MAX;
-//
-//    ave_distance = 0.0f;
-//    for (int i = 0; i < k_found; i++) {
-//        const auto& p = queue.top();
-//        ave_distance += sqrt(p.first);
-//        queue.pop();
-//    }
-//    return ave_distance / (float)k_found;
-//}

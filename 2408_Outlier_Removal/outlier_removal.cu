@@ -303,32 +303,6 @@ void RGBD_Image_Filtering::build_kd_tree() {
     kd_tree.build_kd_tree();
 }
 
-// Need to delete this
-std::vector<int> RGBD_Image_Filtering::find_k_nearest_pixels(const Vec3f& p, int k,
-    float& max_distance2) const {
-    return kd_tree.find_k_nearest_pixels(p, k, max_distance2);
-}
-
-// These two would have to go
-// Somehow DP is not working
-__global__ void pop(gpuMaxHeap* mh/*, _mhElement* ret*/) // Returns through *ret, seems like not used
-{
-    //*ret = mh->datas[0];
-    mh->botIdx--;
-    for (int i = 0; i < mh->botIdx; i++)
-        mh->datas[i] = mh->datas[i + 1];
-}
-
-__global__ void emplace(gpuMaxHeap* mh, float f, int i) // Must make this into non-member function
-{
-    _mhElement x{ f, i };
-    int tmpIdx = mh->botIdx - 1;
-    mh->datas[mh->botIdx++] = x;
-    _mhElement tmp{};
-    while (tmpIdx >= 0 && x.first >= mh->datas[tmpIdx].first) { SWAP(x, mh->datas[tmpIdx], tmp) tmpIdx--; }
-}
-
-// Where does kd_tree_nodes come from?
 __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
     gpuMaxHeap* maxHeaps, Kd_Tree_Node* kd_tree_nodes, int kdSize, int no)
 {
@@ -338,22 +312,12 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
     const float3 query_point = points[threadID];
     extern __shared__ gpuMaxHeap maxHeapSM[];
     gpuMaxHeap* max_heap = &maxHeapSM[threadIdx.x];
-    //max_heap->botIdx = 0;// What is wrong with you???????????
     int mhBI = 0; // Replace max_heap->botIdx
 
-    // Depends on node index
-    /*int curKdNIndex = kd_tree_node_index, mIdx = 0;
-    float dist2 = 0;
-    float3 median;
-    Kd_Tree_Node kd_tree_node = kd_tree_nodes[curKdNIndex];
-    
-    int tmpIdx;*/
-
     // Start with current index already inside
-    int stack[25] = { kd_tree_node_index }; // idk how much it would need
+    int stack[25] = { kd_tree_node_index };
     int stacksize = 1;
     
-    // mIdx sometimes goes nutshit - why?
     while (stacksize > 0) // Not empty
     {
         const int curKdNIndex = stack[--stacksize]; // Pop from stack
@@ -369,50 +333,35 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
         // Emplace to maxheap
         const _mhElement x{ dist2, mIdx };
         _mhElement tmp;
-        //x.first = dist2; x.second = mIdx;
         int tmpIdx = mhBI;
         max_heap->datas[mhBI++] = x;
-
-        //for (int i = 0; i < mhBI; i++)
-        //{
-        //    if (max_heap->datas[i].second > datSize) printf("#%d (%f, %d) / ", i, max_heap->datas[i].first, max_heap->datas[i].second); // Sometimes the point index goes apeshit
-        //}
         
         // Move the new value to appropriate location
         while (tmpIdx >= 1 && max_heap->datas[tmpIdx].first >= max_heap->datas[tmpIdx - 1].first)
         {
             SWAP(max_heap->datas[tmpIdx], max_heap->datas[tmpIdx - 1], tmp)
             tmpIdx--;
-        } // What is wrong with you?????????
+        }
 
         // Pop from maxheap
         if (mhBI > k) {
             mhBI--;
             for (int i = 0; i < mhBI; i++)
-                max_heap->datas[i] = max_heap->datas[i + 1]; // YOU were the culprit MF
+                max_heap->datas[i] = max_heap->datas[i + 1];
         }
 
         // Exit conditions
         const float medMinQuer[3] = { median.x - query_point.x, median.y - query_point.y, median.z - query_point.z };
         const float dist2sib = medMinQuer[kd_tree_node.partitioning_axis];
 
-        const int next1 = dist2sib > 0 ? kd_tree_node.left_child_index : kd_tree_node.right_child_index;
-        const int next2 = dist2sib > 0 ? kd_tree_node.right_child_index : kd_tree_node.left_child_index;
+        const int mask1 = (dist2sib > 0);
+        const int next1 = mask1 * kd_tree_node.left_child_index + (1 - mask1) * kd_tree_node.right_child_index;
+        const int next2 = mask1 * kd_tree_node.right_child_index + (1 - mask1) * kd_tree_node.left_child_index;
         const int mask2 = (max_heap->datas[0].first > dist2sib * dist2sib); // 1 or 0
 
         stack[stacksize++] = next1;
         stack[stacksize++] = next2;
         stacksize += mask2 - 1; // mask2 == 1 -> OK, mask2 == 0 -> stacksize--;
-
-        // This part goes first
-        /*if (dist2sib > 0) {
-            stack[stacksize++] = kd_tree_node.left_child_index;
-            if (max_heap->datas[0].first > dist2sib * dist2sib) stack[stacksize++] = kd_tree_node.right_child_index; // This part goes later
-        }
-        else {
-            stack[stacksize++] = kd_tree_node.right_child_index;
-            if (max_heap->datas[0].first > dist2sib * dist2sib) stack[stacksize++] = kd_tree_node.left_child_index; // This part goes later
-        }*/
     }
 
     // Copy data to global memory
@@ -421,34 +370,22 @@ __global__ void findNearestKernel(int kd_tree_node_index, float3* points, int k,
     {
         maxHeaps[threadID].datas[i] = max_heap->datas[i];
     }
-    
-    //printf("FINAL\n");
-    /*if (true || threadID == 0)
-    {
-        for (int i = 0; i < 101; i++)
-            printf("#%d (%f, %d)\n", i, max_heap->datas[i].first, max_heap->datas[i].second);
-    }*/
-    //printf("%d\n", mhBI); // Why are they finding 2 instead of 1? and wtf they are so slow
-    //printf("%d\n", ssMax);
 }
 
 // avgDist: Memory space to save results, points: copy unprojected_points.point_wc, k: points to find
 __global__ void computeAvgKernel(float* avgDist, float3* points, int k, gpuMaxHeap* queues)
 {
-    //printf("111");
     int threadID = blockDim.x * blockIdx.x + threadIdx.x;
     int n_points_counted = 0;
     double sum_of_distances = 0.0;
 
     // 찾으려는 점, 찾을 개수(k+1), 최대 거리(제곱)
     // Find nearest points
-    //gpuMaxHeap queue = queues[threadID]; // New type for GPU usage
     int botIdx = queues[threadID].botIdx;
 
     int nearestPts[ptsToFind + 3]; // This has queue.botIdx elements
     for (int i = 0; i < botIdx; i++)
         nearestPts[i] = queues[threadID].datas[i].second;
-    //printf("222");
 
     int ix = 0;
     for (int& iter : nearestPts) {
@@ -458,7 +395,6 @@ __global__ void computeAvgKernel(float* avgDist, float3* points, int k, gpuMaxHe
         sum_of_distances += sqrt(axis_distance[0] * axis_distance[0] + axis_distance[1] * axis_distance[1] + axis_distance[2] * axis_distance[2]);
         n_points_counted++;
     }
-    //printf("333");
 
     if (n_points_counted != k) {
         printf("^^^ ERROR: %d != %d\n", n_points_counted, k);
@@ -467,16 +403,13 @@ __global__ void computeAvgKernel(float* avgDist, float3* points, int k, gpuMaxHe
             printf("%d\n", nearestPts[i]);
         }
     }
-    //printf("444");
     avgDist[threadID] = sum_of_distances / n_points_counted;
-    //printf("#%d (%f) / ", threadID, sum_of_distances / n_points_counted);
 }
 
+// Run kernel & get/set datas between GPU & CPU
+// Malloc avgDist & points
+// Result is saved in unprojected_points.ave_distance
 void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
-    // Run kernel & get/set datas between GPU & CPU
-    // Malloc avgDist & points
-    // Result is saved in unprojected_points.ave_distance
-
     constexpr int strCnt = 2;
     cudaStream_t streams[strCnt];
     for (int i = 0; i < strCnt; i++)
@@ -500,62 +433,31 @@ void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
 
     cudaDeviceSynchronize();
 
-    // 시작: 노드 인덱스 0, 찾을 점, 찾을 개수(k+1)
-    // WHY WON'T YOU RUN
-    // Point count: originally 100
-
     // Use 100% shared memory - 100KB per block
     // maxheap size = 4 + (ptsToFind+2) * 8
-    // 100 pts -> maxheap = 804B -> max 120 threads per block
-    constexpr int smSize = 101376; // Max 99KB?
+    constexpr int smSize = 101376; // Max 99KB
     cudaFuncSetAttribute(findNearestKernel, cudaFuncAttributeMaxDynamicSharedMemorySize, smSize);
     
     // datSize / tbSize == 2160 == 67.5 * 128
-    // If points = 100 -> 120 threads per block
     // If points = 12 -> maxheap = 116B -> 873 threads per block, 19 iterations
     for (int i = 0; i < 19; i++)
     {
-        printf("%d", kd_tree.getLength());
         findNearestKernel <<< 128, 873, smSize >>> (0, pts, config.n_nearest_points_to_find + 1, gpuMH, kdt, kd_tree.getLength(), i);
-        GETERROR
         cudaDeviceSynchronize();
-        printf("%d\n", i);
     }
 
-    //for (int i = 0; i < 8; i++)
-    //{
-    //    findNearestKernel <<< datSize / (tbSize * 100), tbSize / 16, 0, streams[i] >>> (0, pts, config.n_nearest_points_to_find + 1, gpuMH, kdt, kd_tree.getLength(), i * 2);
-    //    findNearestKernel <<< datSize / (tbSize * 100), tbSize / 16, 0, streams[i] >>> (0, pts, config.n_nearest_points_to_find + 1, gpuMH, kdt, kd_tree.getLength(), i * 2 + 1);
-    //    //findNearestKernel <<< 1, 1, 0, streams[i] >>> (0, pts, config.n_nearest_points_to_find + 1, gpuMH, kdt, kd_tree.getLength(), i * 2);
-    //}
-    // 128 * 120 * 27 = 768 * 540
-    computeAvgKernel << < datSize / tbSize, tbSize >> > (results, pts, config.n_nearest_points_to_find, gpuMH);
-    cudaDeviceSynchronize();
-    /*for (int i = 0; i < 20; i++)
-    {
-        computeAvgKernel << < datSize / tbSize, tbSize / 20 >> > (results, pts, config.n_nearest_points_to_find, gpuMH);
-        cudaDeviceSynchronize();
-    }*/
-    printf("[%d]", cudaGetLastError());
+    computeAvgKernel <<< datSize / tbSize, tbSize >>> (results, pts, config.n_nearest_points_to_find, gpuMH);
     cudaDeviceSynchronize();
 
-    // Need to get it working fast
-    // Use Nsight to find out?
-    // How to get them running all at once?
     cudaMemcpy(unprojected_points.ave_distance.data(), results, datSize * sizeof(float), cudaMemcpyDeviceToHost);
-    GETERROR
 
     for (int i = 0; i < strCnt; i++)
         cudaStreamDestroy(streams[i]);
 
     cudaFree(results);
-    GETERROR
     cudaFree(pts);
-    GETERROR
     cudaFree(kdt);
-    GETERROR
     cudaFree(gpuMH);
-    GETERROR
 }
 
 void RGBD_Image_Filtering::compute_average_and_standard_deviation_of_average_distances() {
@@ -831,7 +733,7 @@ int RGBD_Image_Filtering::process_each_frame(int frame_id) {
     for (int run_id = 0; run_id < config.number_of_runs; run_id++)
         process_each_run(frame_id, config.ref_images_in_run[run_id]);
     CHECK_TIME_END(_start, _end, _freq, _compute_time);
-    fprintf(stdout, "  [process_each_frame] finished to process frame (total time =%.2fms)\n", _compute_time);
+    fprintf(stdout, "  [process_each_frame] finished to process frame (total time = %.2fms)\n", _compute_time);
     return 1;
 }
 
