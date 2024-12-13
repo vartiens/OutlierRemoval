@@ -307,11 +307,13 @@ std::vector<int> RGBD_Image_Filtering::find_k_nearest_pixels(const Vec3f& p, int
     return kd_tree.find_k_nearest_pixels(p, k, max_distance2);
 }
 
+// SeokBong's modification - start
 void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
     for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index++) {
         int n_points_counted = 0;
         float max_distance2;
         double sum_of_distances = 0.0;
+        //double max_distance = 0.0;
 
         std::vector<int> nearest_points = find_k_nearest_pixels(unprojected_points.point_wc[query_point_index],
             config.n_nearest_points_to_find + 1, max_distance2);
@@ -323,6 +325,9 @@ void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
                 = unprojected_points.point_wc[*iter][i] - unprojected_points.point_wc[query_point_index][i];
             sum_of_distances += sqrt(axis_distance[0] * axis_distance[0] + axis_distance[1] * axis_distance[1]
                 + axis_distance[2] * axis_distance[2]);
+            //double distance = sqrt(axis_distance[0] * axis_distance[0] + axis_distance[1] * axis_distance[1]
+            //    + axis_distance[2] * axis_distance[2]);
+            //if (distance > max_distance) max_distance = distance;
             n_points_counted++;
         }
         if (n_points_counted != config.n_nearest_points_to_find) { // TODO:  modify
@@ -333,8 +338,10 @@ void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
             }
         }
         unprojected_points.ave_distance[query_point_index] = sum_of_distances / n_points_counted;
+        //unprojected_points.ave_distance[query_point_index] = max_distance;
     }
 }
+// SeokBong's modification - end
 
 void RGBD_Image_Filtering::compute_average_and_standard_deviation_of_average_distances() {
     int n_points_counted = 0;
@@ -353,11 +360,20 @@ void RGBD_Image_Filtering::compute_average_and_standard_deviation_of_average_dis
         unprojected_points.ave_of_ave_distances, unprojected_points.std_dev_of_ave_distances);
 }
 
+// SeokBong's modification - start
 void RGBD_Image_Filtering::determine_outlier_points() {
     int n_outlier_points = 0; 
+
+    std::vector<float> sorted_distances(unprojected_points.ave_distance, unprojected_points.ave_distance + unprojected_points.n_points);
+
+    std::sort(sorted_distances.begin(), sorted_distances.end());
+
+    float percentile_threshold = sorted_distances[(int)config.std_dev_interval_factor * unprojected_points.n_points];
+
     for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index++) {
-        if (unprojected_points.ave_distance[query_point_index] > unprojected_points.ave_of_ave_distances
-            + config.std_dev_interval_factor * unprojected_points.std_dev_of_ave_distances) {
+        //if (unprojected_points.ave_distance[query_point_index] > unprojected_points.ave_of_ave_distances
+        //    + config.std_dev_interval_factor * unprojected_points.std_dev_of_ave_distances) {
+        if (unprojected_points.ave_distance[query_point_index] > percentile_threshold) {
             unprojected_points.outlier[query_point_index] = true;
             n_outlier_points++;
         }
@@ -368,6 +384,7 @@ void RGBD_Image_Filtering::determine_outlier_points() {
     fprintf(stdout, "      [determine_outlier_points] %d outlier points found out of %d (%.2f%%) \n", n_outlier_points, 
         unprojected_points.n_points, ((float)n_outlier_points / unprojected_points.n_points) * 100.0f);
 }
+// SeokBong's modification - end
 
 Vec3f calYUV(Vec3f rgb)
 {
