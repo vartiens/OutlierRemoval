@@ -27,6 +27,9 @@
     <ClInclude Include="base_types.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
+    <ClInclude Include="fileIO.h">
+      <Filter>헤더 파일</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="outlier_removal_main.cpp">

@@ -3,6 +3,7 @@
 #include "outlier_removal.h"
 #include "measure_cpu_time.h"
 #include "json/json.h"
+#include "fileIO.h"
 
 using namespace std;
 
@@ -20,13 +21,20 @@ void Unprojected_Points::reset() {
 void Unprojected_Points::readCameras(Config& config)
 {
     std::ifstream jsonReader;
+#if BAT_VERSION == true
+    string cameraFile = "../../2408_Outlier_Removal/assets/cameras/" + string(config.assetName) + ".json";
+#else
     string cameraFile = "assets/cameras/" + string(config.assetName) + ".json";
+#endif
     jsonReader.open(cameraFile);
 
     Json::Value jsonInfo;
 
-    if (!jsonReader.is_open())
+    if (!jsonReader.is_open()) {
         printf("Cameras.json not found\n");
+        cout << "Camera file name : " << cameraFile << "\n";
+        exit(-1);
+    }
     else
     {
         cout << "Reading camera file : " << cameraFile << "\n";
@@ -400,14 +408,24 @@ TYP calDepth(Vec3f worldPos, int camNo)
 }
 
 void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& ref_images) {
-    char fnDepth[256], fnTex[256], filename[256], string_tmp[256];
+    char fnDepth[512], fnTex[512], filename[512], string_tmp[512];
     int camNo;
     std::string t = std::string(config.output_file_directory) + "\\texture";
     std::string d = std::string(config.output_file_directory) + "\\depth";
 
+    ofsOpen(t);
+    ofsOpen(d);
+
     // Create output directory
     // Doesn't care whether the dir exist
-    CreateDirectoryA(config.output_file_directory, NULL);
+    if (CreateDirectoryA(config.output_file_directory, NULL)) {
+        cout << "output directory created : " << config.output_file_directory << "\n";
+    }
+    else {
+        cout << "output directory create failed : " << config.output_file_directory << "\n";
+        //exit(-1);
+    }
+    
 
     sprintf(fnTex, "%s\\outlier_list", t.c_str());
     sprintf(filename, "%s\\outlier_list_fr_%05d", config.output_file_directory, frame_id);

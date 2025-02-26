@@ -12,12 +12,14 @@
 
 #define TYP double // For testing
 
+#define BAT_VERSION true
+
 using namespace std;
 
 struct Config {
     char assetName[256];
-    char config_filename[256];
-    char input_file_directory[256], output_file_directory[256], frame_directory[256];//, filename_prefix[256];
+    char config_filename[512];
+    char input_file_directory[512], output_file_directory[512], frame_directory[512];//, filename_prefix[256];
     int n_nearest_points_to_find;
     float std_dev_interval_factor;
     int output_outlier_points_obj, output_valid_points_obj;
