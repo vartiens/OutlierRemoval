@@ -33,7 +33,7 @@ void Unprojected_Points::readCameras()
 
         for (int i = 0; i < 21; i++)
         {
-            Json::Value cam = jsonInfo["cameras"][i + 1];
+            Json::Value cam = jsonInfo["cameras"][i]; // Why did I add 1?
 
             cameras[i].depthRange[0] = cam["Depth_range"][0].asFloat();
             cameras[i].depthRange[1] = cam["Depth_range"][1].asFloat();
@@ -58,7 +58,7 @@ void Unprojected_Points::readCameras()
 }
 
 // 2024 Yehyung Kwon
-// Replace objs to yuvs
+// Replace objs with yuvs
 uint8_t buf[datSize * 3 / 2];
 
 int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& config, int frame_id)
@@ -325,12 +325,12 @@ void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
                 + axis_distance[2] * axis_distance[2]);
             n_points_counted++;
         }
-        if (n_points_counted != config.n_nearest_points_to_find) { // TODO:  modify
+        if (n_points_counted != config.n_nearest_points_to_find) { // Not enough points?
             fprintf(stderr, "^^^ ERROR: %d != %d\n", n_points_counted, config.n_nearest_points_to_find);
-            printf("qu = %d\n", query_point_index);
+            /*printf("qu = %d\n", query_point_index);
             for (auto iter = nearest_points.begin(); iter != nearest_points.end(); iter++) {
                 printf("%d\n", *iter);
-            }
+            }*/
         }
         unprojected_points.ave_distance[query_point_index] = sum_of_distances / n_points_counted;
     }
