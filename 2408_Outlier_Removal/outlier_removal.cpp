@@ -68,7 +68,7 @@ int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& conf
     Pixel_Info pixel_info_tmp;
 
     readCameras();
-    std::cout << "Cameras read" << std::endl;
+    std::cout << "    Cameras read" << std::endl;
     
     // iter stands for camera number
     int np = 0;
@@ -78,7 +78,7 @@ int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& conf
         // 1. Read YUV values
         char filename[1024];
         sprintf(filename, "%s\\texture\\v%02d_texture_1920x1080_yuv420p.yuv", config.input_file_directory, *iter);
-        std::cout << filename << std::endl;
+        std::cout << "    " << filename << std::endl;
         if ((fp = fopen(filename, "rb")) == NULL) {
             fprintf(stdout, "[read_points] No yuv file named %s exists...\n", filename);
             continue;
@@ -131,7 +131,7 @@ int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& conf
         // Depth
         // 1. Read depth values
         sprintf(filename, "%s\\depth\\v%02d_depth_1920x1080_yuv420p16le.yuv", config.input_file_directory, *iter);
-        std::cout << std::endl << filename << std::endl;
+        std::cout << "    " << filename << std::endl;
         if ((fp = fopen(filename, "rb")) == NULL) {
             fprintf(stdout, "[read_points] No yuv file named %s exists...\n", filename);
             continue;
@@ -325,7 +325,7 @@ void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
                 + axis_distance[2] * axis_distance[2]);
             n_points_counted++;
         }
-        if (n_points_counted != config.n_nearest_points_to_find) { // Not enough points?
+        if (n_points_counted != config.n_nearest_points_to_find) { // Not enough points, probably error in code
             fprintf(stderr, "^^^ ERROR: %d != %d\n", n_points_counted, config.n_nearest_points_to_find);
             /*printf("qu = %d\n", query_point_index);
             for (auto iter = nearest_points.begin(); iter != nearest_points.end(); iter++) {
@@ -349,7 +349,7 @@ void RGBD_Image_Filtering::compute_average_and_standard_deviation_of_average_dis
     unprojected_points.ave_of_ave_distances = (float) (sum / n_points_counted);
     unprojected_points.std_dev_of_ave_distances = (float) sqrt(squared_sum / n_points_counted
         - unprojected_points.ave_of_ave_distances * unprojected_points.ave_of_ave_distances);
-    fprintf(stdout, "[compute_average_and_standard_deviation_of_average_distances] ave = %f / std dev = %f\n",
+    fprintf(stdout, "    [compute_average_and_standard_deviation_of_average_distances] ave = %f / std dev = %f\n",
         unprojected_points.ave_of_ave_distances, unprojected_points.std_dev_of_ave_distances);
 }
 
@@ -365,7 +365,7 @@ void RGBD_Image_Filtering::determine_outlier_points() {
             unprojected_points.outlier[query_point_index] = false;
     }
     unprojected_points.n_outlier_points = n_outlier_points;
-    fprintf(stdout, "      [determine_outlier_points] %d outlier points found out of %d (%.2f%%) \n", n_outlier_points, 
+    fprintf(stdout, "    [determine_outlier_points] %d outlier points found out of %d (%.2f%%) \n", n_outlier_points, 
         unprojected_points.n_points, ((float)n_outlier_points / unprojected_points.n_points) * 100.0f);
 }
 
@@ -395,6 +395,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
     int camNo;
     std::string t = std::string(config.output_file_directory) + "\\texture";
     std::string d = std::string(config.output_file_directory) + "\\depth";
+    char n[3];
 
     // Create output directory
     // Doesn't care whether the dir exist
@@ -405,7 +406,8 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
     sprintf(fnDepth, "%s\\outlier_list", d.c_str());
     for (auto iter = ref_images.begin(); iter != ref_images.end(); iter++) {
         camNo = *iter;
-        sprintf(string_tmp, "_c_%03d", *iter);
+        sprintf(n, "%02d", *iter);
+        sprintf(string_tmp, "_c_%s", n);
         strcat(fnTex, string_tmp);
         strcat(filename, string_tmp);
         strcat(fnDepth, string_tmp);
@@ -459,7 +461,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
 
     std::ofstream fil;
     if (config.output_texture_yuv) {
-        std::cout << "Output survivors' textures to yuv..." << std::endl;
+        std::cout << "    Output survivors' textures to yuv..." << std::endl;
         if (!CreateDirectoryA(t.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
         {
             std::cout << "Failed to create output directory for depths" << std::endl;
@@ -467,7 +469,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         }
 
         // For textures
-        sprintf(string_tmp, "%s_reverse_tex.yuv", fnTex);
+        sprintf(string_tmp, "%s\\v%s_texture_1920x1080_yuv420p.yuv", t.c_str(), n);
         fil.open(string_tmp, std::ios::app | std::ios::binary);
 
         // 1. Write all Y
@@ -522,7 +524,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
     }
 
     if (config.output_depth_yuv) {
-        std::cout << "Output survivors' depths to yuv..." << std::endl;
+        std::cout << "    Output survivors' depths to yuv..." << std::endl;
         if (!CreateDirectoryA(d.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
         {
             std::cout << "Failed to create output directory for depths" << std::endl;
@@ -530,7 +532,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         }
 
         // For depths
-        sprintf(string_tmp, "%s_reverse_depth.yuv", fnDepth);
+        sprintf(string_tmp, "%s\\v%s_depth_1920x1080_yuv420p16le.yuv", d.c_str(), n);
         fil.open(string_tmp, std::ios::app | std::ios::binary);
 
         // 1. Write all Y (depths)
@@ -609,7 +611,7 @@ int RGBD_Image_Filtering::process_each_frame(int frame_id) {
     for (int run_id = 0; run_id < config.number_of_runs; run_id++)
         process_each_run(frame_id, config.ref_images_in_run[run_id]);
     CHECK_TIME_END(_start, _end, _freq, _compute_time);
-    fprintf(stdout, "  [process_each_frame] finished to process frame (total time =%.2fms)\n", _compute_time);
+    fprintf(stdout, "  [process_each_frame] finished to process frame (total time = %.2fms)\n", _compute_time);
     return 1;
 }
 
