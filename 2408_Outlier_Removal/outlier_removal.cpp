@@ -308,7 +308,16 @@ std::vector<int> RGBD_Image_Filtering::find_k_nearest_pixels(const Vec3f& p, int
 }
 
 void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
-    for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index++) {
+    std::vector<std::thread> threads;
+    for (int i = 0; i < THREAD_CNT; i++)
+        threads.emplace_back(&RGBD_Image_Filtering::adcThreadFunc, this, i);
+
+    for (auto& th : threads)
+        th.join();
+}
+
+void RGBD_Image_Filtering::adcThreadFunc(int tIndex) {
+    for (int query_point_index = tIndex; query_point_index < unprojected_points.n_points; query_point_index += THREAD_CNT) {
         int n_points_counted = 0;
         float max_distance2;
         double sum_of_distances = 0.0;

@@ -2,13 +2,14 @@
 
 #include "kd_tree_point_cloud.h"
 #include<fstream>
+#include<thread>
 #include<Windows.h>
 #include "glm/glm.hpp"
 
 // If true, delete outlier colors
 // Retain original colors otherwise
 #define DISCARD_COLOR false
-
+#define THREAD_CNT 8
 #define TYP double // For testing
 
 struct Config {
@@ -155,6 +156,7 @@ private:
     std::vector<int> find_k_nearest_pixels(const Vec3f& p, int k,
         float& max_distance2) const;
     void compute_average_distances_to_k_nearest_points();
+    void adcThreadFunc(int); // For using threads
     void compute_average_and_standard_deviation_of_average_distances();
     void determine_outlier_points();
     void dump_outlier_points(int frame_id, std::vector<int>& ref_images);

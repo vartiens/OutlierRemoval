@@ -1,5 +1,5 @@
 INPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\ETRI_Data\Raw\Makeup
-OUTPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\ETRI_Data\Raw\Makeup\Removal_Specimen
+OUTPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\ETRI_Data\Raw\Makeup\Removal_Specimen\threads
 N_NEAREST_POINTS_TO_FIND = 100
 STD_DEV_INTERVAL_FACTOR = 1.25
 OUTPUT_TEXTURE_YUV = 1
