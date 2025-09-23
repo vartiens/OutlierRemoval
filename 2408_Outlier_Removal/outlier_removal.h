@@ -9,7 +9,7 @@
 // If true, delete outlier colors
 // Retain original colors otherwise
 #define DISCARD_COLOR false
-#define THREAD_CNT 8
+#define THREAD_CNT 32
 #define TYP double // For testing
 
 struct Config {
