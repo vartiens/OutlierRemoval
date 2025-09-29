@@ -236,11 +236,11 @@ Command_Line_Processing_Result RGBD_Image_Filtering::read_command_line(char* nex
         fprintf(stdout, "   - OUTPUT_DEPTH_YUV = %d\n", config.output_depth_yuv);
         return COMMAND_LINE_PROCESSING_DONE;
     }
-    /*if (strcmp(command, "FILENAME_PREFIX") == 0) {
-        sscanf(next_line, "FILENAME_PREFIX = %s\n", config.filename_prefix); 
-        fprintf(stdout, "   - FILENAME_PREFIX = %s\n", config.filename_prefix);
+    if (strcmp(command, "MLS_NEIGHBOR_RADIUS") == 0) {
+        sscanf(next_line, "MLS_NEIGHBOR_RADIUS = %f\n", &config.mlsDist);
+        fprintf(stdout, "   - MLS_NEIGHBOR_RADIUS = %s\n", config.mlsDist);
         return COMMAND_LINE_PROCESSING_DONE;
-    }*/
+    }
     if (strcmp(command, "FRAMES") == 0) {
         sscanf(next_line, "FRAMES = %d %d\n", &config.frame_start, &config.n_frames); 
         fprintf(stdout, "   - FRAMES = %d %d\n", config.frame_start, config.n_frames);
@@ -307,6 +307,9 @@ std::vector<int> RGBD_Image_Filtering::find_k_nearest_pixels(const Vec3f& p, int
     return kd_tree.find_k_nearest_pixels(p, k, max_distance2);
 }
 
+// Parallelization - per pixels
+// Can this be applied to beyond-view calculations?
+// Need to go propagation style?
 void RGBD_Image_Filtering::compute_average_distances_to_k_nearest_points() {
     std::vector<std::thread> threads;
     for (int i = 0; i < THREAD_CNT; i++)
@@ -327,8 +330,8 @@ void RGBD_Image_Filtering::adcThreadFunc(int tIndex) {
         for (auto iter = nearest_points.begin(); iter != nearest_points.end(); iter++) {
             if (*iter == query_point_index) continue;
             double axis_distance[3];
-            for (int i = 0; i < 3; i++)
-                axis_distance[i]
+            for (int i = 0; i < 3; i++) 
+                axis_distance[i] 
                 = unprojected_points.point_wc[*iter][i] - unprojected_points.point_wc[query_point_index][i];
             sum_of_distances += sqrt(axis_distance[0] * axis_distance[0] + axis_distance[1] * axis_distance[1]
                 + axis_distance[2] * axis_distance[2]);
@@ -423,15 +426,16 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
     }
     
     FILE* fp;
-    sprintf(string_tmp, "%s.txt", filename);
+    sprintf(string_tmp, "%s.csv", filename);
     fp = fopen(string_tmp, "w");
-    fprintf(fp, "%d\n", unprojected_points.n_outlier_points);
+    fprintf(fp, "F,C,X,Y,dist,%d\n", unprojected_points.n_outlier_points);
     for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index++) {
         if (unprojected_points.outlier[query_point_index]) {
-            fprintf(fp, "F %d C %d X %d Y %d\n", frame_id, 
+            fprintf(fp, "%d,%d,%d,%d,%f\n", frame_id, 
                 unprojected_points.pixel_info[query_point_index].ref_cam_id,
                 unprojected_points.pixel_info[query_point_index].pixel_coord[0],
-                unprojected_points.pixel_info[query_point_index].pixel_coord[1]);
+                unprojected_points.pixel_info[query_point_index].pixel_coord[1],
+                unprojected_points.ave_distance[query_point_index]);
         }
     }
     fclose(fp);
@@ -569,6 +573,73 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
 
 }
 
+// TODO: Make radius-based neighbor finder
+void RGBD_Image_Filtering::MajorLeagueSoccer()
+{
+    float searchRad = config.mlsDist;
+
+    for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index += 1)
+    {
+        // 1. Find neighbors from set distance
+        Vec3f poi = unprojected_points.point_wc[query_point_index];
+        std::vector<int> neighbors = findNearestDist(poi, searchRad);
+
+        // 2. Calculate weights for neighbors        
+        std::vector<float> weights;
+        for (int nn : neighbors)
+        {
+            float dist = squared_distance(poi, unprojected_points.point_wc[nn]);
+            float weight = -dist / (searchRad * searchRad);
+            weight = exp(weight);
+            weights.push_back(weight);
+        }
+
+        // 3. Local plane fitting w/ weight
+        // a. Weighted center of mass
+        int nSize = neighbors.size();
+        Vec3f sum = Vec3f(0, 0, 0);
+        float wSum = 0;
+        for (int i = 0; i < nSize; i++)
+        {
+            sum += weights[i] * unprojected_points.point_wc[neighbors[i]];
+            wSum += weights[i];
+        }
+        Eigen::Vector3f wCentr(sum[0] / wSum, sum[1] / wSum, sum[2] / wSum);
+
+        // b. Covariance Matrix
+        Eigen::Matrix3f covMat = Eigen::Matrix3f::Zero();
+        for (int i = 0; i < nSize; i++)
+        {
+            Vec3f vn = unprojected_points.point_wc[neighbors[i]];
+            Eigen::Vector3f cn(vn[0], vn[1], vn[2]);
+            cn -= wCentr; // cn = Diff from centroid
+            covMat += weights[i] * cn * cn.transpose();
+        }
+
+        // c. Eigendecomposition & normal vec
+        Eigen::SelfAdjointEigenSolver<Eigen::Matrix3f> eigenSolver(covMat);
+        if (eigenSolver.info() != Eigen::Success)
+        {
+            std::cerr << "Eigendecomposition Failed!" << std::endl;
+            return;
+        }
+        Eigen::Vector3f normVec = eigenSolver.eigenvectors().col(0); // Normal = 1st eigenVec
+
+        // 4. Projection
+        // Plane: (wCentr, normVec)
+        Eigen::Vector3f poiEigen(poi[0], poi[1], poi[2]);
+        Eigen::Vector3f cen2Poi = poiEigen - wCentr;
+        float dist2Plane = cen2Poi.dot(normVec);
+        Eigen::Vector3f projection = poiEigen - dist2Plane * normVec;
+
+        // Got the new point, now how do I turn this into depth?
+        // nvm just put it into unprojected_points.point_wc[query_point_index]
+        unprojected_points.point_wc[query_point_index][0] = projection[0];
+        unprojected_points.point_wc[query_point_index][1] = projection[1];
+        unprojected_points.point_wc[query_point_index][2] = projection[2];
+    }
+}
+
 int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_images) {
     static __int64 _start, _freq, _end, _start_tot, _freq_tot, _end_tot;
     float time_io, time_ktb, time_adc, time_od, time_total;
@@ -597,6 +668,13 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     compute_average_and_standard_deviation_of_average_distances();
     determine_outlier_points();
     CHECK_TIME_END(_start, _end, _freq, time_od);
+
+    // Apply MLS for all pixels
+    // But exclude the "real" outliers
+    // "Real" Outliers will get filtered out in dumping stage
+    CHECK_TIME_START(_start, _freq);
+    MajorLeagueSoccer();
+    CHECK_TIME_END(_start, _end, _freq, time_adc);
 
     float tmp_flt;
     CHECK_TIME_START(_start, _freq);

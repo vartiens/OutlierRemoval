@@ -5,6 +5,7 @@
 #include<thread>
 #include<Windows.h>
 #include "glm/glm.hpp"
+#include "Eigen/Eigenvalues"
 
 // If true, delete outlier colors
 // Retain original colors otherwise
@@ -16,14 +17,14 @@ struct Config {
     char config_filename[256];
     char input_file_directory[256], output_file_directory[256], frame_directory[256];//, filename_prefix[256];
     int n_nearest_points_to_find;
-    float std_dev_interval_factor;
+    float std_dev_interval_factor, mlsDist;
     int output_outlier_points_obj, output_valid_points_obj;
     int output_texture_yuv, output_depth_yuv;
     int frame_start, n_frames;
     int number_of_runs;
     std::vector<std::vector<int>> ref_images_in_run;
 
-    Config() : n_nearest_points_to_find{ 3 }, std_dev_interval_factor{ 3.0f }, output_outlier_points_obj{ 0 },
+    Config() : n_nearest_points_to_find{ 3 }, std_dev_interval_factor{ 3.0f }, output_outlier_points_obj{ 0 }, mlsDist { 1.0f },
         output_valid_points_obj{ 0 }, output_texture_yuv{ 0 }, output_depth_yuv{ 0 }, frame_start{ -1 },
         n_frames{ 0 }, number_of_runs{ 0 } {
         config_filename[0] = input_file_directory[0] = output_file_directory[0]
@@ -159,6 +160,7 @@ private:
     void adcThreadFunc(int); // For using threads
     void compute_average_and_standard_deviation_of_average_distances();
     void determine_outlier_points();
+    void MajorLeagueSoccer(); // Apply MLS for deleted points
     void dump_outlier_points(int frame_id, std::vector<int>& ref_images);
 
 public:
