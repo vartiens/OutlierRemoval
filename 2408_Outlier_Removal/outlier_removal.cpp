@@ -238,7 +238,7 @@ Command_Line_Processing_Result RGBD_Image_Filtering::read_command_line(char* nex
     }
     if (strcmp(command, "MLS_NEIGHBOR_RADIUS") == 0) {
         sscanf(next_line, "MLS_NEIGHBOR_RADIUS = %f\n", &config.mlsDist);
-        fprintf(stdout, "   - MLS_NEIGHBOR_RADIUS = %s\n", config.mlsDist);
+        fprintf(stdout, "   - MLS_NEIGHBOR_RADIUS = %f\n", config.mlsDist);
         return COMMAND_LINE_PROCESSING_DONE;
     }
     if (strcmp(command, "FRAMES") == 0) {
@@ -307,6 +307,10 @@ std::vector<int> RGBD_Image_Filtering::find_k_nearest_pixels(const Vec3f& p, int
     return kd_tree.find_k_nearest_pixels(p, k, max_distance2);
 }
 
+std::vector<int> RGBD_Image_Filtering::findNearestbyDist(const Vec3f& poi, float radius) const {
+    return kd_tree.findNearestbyDist(poi, radius);
+}
+
 // Parallelization - per pixels
 // Can this be applied to beyond-view calculations?
 // Need to go propagation style?
@@ -365,12 +369,14 @@ void RGBD_Image_Filtering::compute_average_and_standard_deviation_of_average_dis
         unprojected_points.ave_of_ave_distances, unprojected_points.std_dev_of_ave_distances);
 }
 
+std::vector<int> outlierIdx;
 void RGBD_Image_Filtering::determine_outlier_points() {
     int n_outlier_points = 0; 
     for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index++) {
         if (unprojected_points.ave_distance[query_point_index] > unprojected_points.ave_of_ave_distances
             + config.std_dev_interval_factor * unprojected_points.std_dev_of_ave_distances) {
             unprojected_points.outlier[query_point_index] = true;
+            outlierIdx.push_back(query_point_index);
             n_outlier_points++;
         }
         else
@@ -555,7 +561,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             {
                 int idx = y * xLen + x;
                 uint16_t Y = 0;
-                if (!unprojected_points.outlier[idx]) // Not outlier
+                if (true /*!unprojected_points.outlier[idx]*/) // Just output regardless of outlier
                 {
                     TYP depth = calDepth(unprojected_points.point_wc[idx], camNo);
                     Y = (uint16_t)depth;
@@ -573,17 +579,46 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
 
 }
 
-// TODO: Make radius-based neighbor finder
-void RGBD_Image_Filtering::MajorLeagueSoccer()
+std::vector<mlsResult> resultsMLS[THREAD_CNT_MLS];
+void RGBD_Image_Filtering::applyMLStoOutliers()
+{
+    fprintf(stdout, "    [MLS] Begin\n");
+
+    std::vector<std::thread> threads;
+    for (int i = 0; i < THREAD_CNT_MLS; i++)
+        threads.emplace_back(&RGBD_Image_Filtering::MajorLeagueSoccer, this, i);
+
+    for (auto& th : threads)
+        th.join();
+
+    // Now apply all the calculated points
+    for (const std::vector<mlsResult>& rr : resultsMLS)
+    {
+        for (const mlsResult mr : rr)
+        {
+            unprojected_points.point_wc[mr.ptIndex][0] = mr.result[0];
+            unprojected_points.point_wc[mr.ptIndex][1] = mr.result[1];
+            unprojected_points.point_wc[mr.ptIndex][2] = mr.result[2];
+        }
+    }
+}
+
+// Is the radius-based neighbor finder working properly?
+void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
 {
     float searchRad = config.mlsDist;
 
-    for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index += 1)
+    // Only for outliers
+    int outCnt = 0;
+    for (int query_point_index = tIndex; query_point_index < unprojected_points.n_outlier_points; query_point_index += THREAD_CNT_MLS)
     {
+        if (outCnt % 1000 == 0)
+            fprintf(stdout, "    [MLS] Thread #%d Processing outlier #%d\n", tIndex, outCnt++);
+        
         // 1. Find neighbors from set distance
-        Vec3f poi = unprojected_points.point_wc[query_point_index];
-        std::vector<int> neighbors = findNearestDist(poi, searchRad);
-
+        Vec3f poi = unprojected_points.point_wc[outlierIdx[query_point_index]];
+        std::vector<int> neighbors = findNearestbyDist(poi, searchRad);
+        
         // 2. Calculate weights for neighbors        
         std::vector<float> weights;
         for (int nn : neighbors)
@@ -634,15 +669,17 @@ void RGBD_Image_Filtering::MajorLeagueSoccer()
 
         // Got the new point, now how do I turn this into depth?
         // nvm just put it into unprojected_points.point_wc[query_point_index]
-        unprojected_points.point_wc[query_point_index][0] = projection[0];
-        unprojected_points.point_wc[query_point_index][1] = projection[1];
-        unprojected_points.point_wc[query_point_index][2] = projection[2];
+        // Not actually apply the values just yet, do it after all run is finished
+        mlsResult res = { query_point_index, projection };
+        resultsMLS[tIndex].push_back(res);
     }
+
+    fprintf(stdout, "    [MLS] Thread #%d completed\n", tIndex);
 }
 
 int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_images) {
     static __int64 _start, _freq, _end, _start_tot, _freq_tot, _end_tot;
-    float time_io, time_ktb, time_adc, time_od, time_total;
+    float time_io, time_ktb, time_adc, time_od, time_mls, time_total;
 
     CHECK_TIME_START(_start_tot, _freq_tot);
     fprintf(stdout, "\n    [process_each_run] started to process run with reference camera [");
@@ -669,12 +706,12 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     determine_outlier_points();
     CHECK_TIME_END(_start, _end, _freq, time_od);
 
-    // Apply MLS for all pixels
+    // Apply MLS for outliers only
     // But exclude the "real" outliers
     // "Real" Outliers will get filtered out in dumping stage
     CHECK_TIME_START(_start, _freq);
-    MajorLeagueSoccer();
-    CHECK_TIME_END(_start, _end, _freq, time_adc);
+    applyMLStoOutliers();
+    CHECK_TIME_END(_start, _end, _freq, time_mls);
 
     float tmp_flt;
     CHECK_TIME_START(_start, _freq);
@@ -684,8 +721,8 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     CHECK_TIME_END(_start_tot, _end_tot, _freq_tot, time_total);
 
     fprintf(stdout, "    [process_each_run] finished to process run\n");
-    fprintf(stdout, "                       (total time = % .2f [ktb =% .2fms/adc =% .2fms/od =% .2fms/io =% .2fms])\n",
-        time_total, time_ktb, time_adc, time_od, time_io);
+    fprintf(stdout, "                       (total time = % .2f [ktb =% .2fms/adc =% .2fms/od =% .2fms/mls =% .2fms/io =% .2fms])\n",
+        time_total, time_ktb, time_adc, time_od, time_mls, time_io);
     return 1;
 }
 

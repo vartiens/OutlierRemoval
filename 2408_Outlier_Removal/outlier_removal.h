@@ -1,4 +1,5 @@
 #pragma once
+#define _SILENCE_ALL_CXX17_DEPRECATION_WARNINGS
 
 #include "kd_tree_point_cloud.h"
 #include<fstream>
@@ -11,6 +12,7 @@
 // Retain original colors otherwise
 #define DISCARD_COLOR false
 #define THREAD_CNT 32
+#define THREAD_CNT_MLS 32
 #define TYP double // For testing
 
 struct Config {
@@ -141,6 +143,12 @@ enum Command_Line_Processing_Result {
     COMMAND_LINE_PROCESSING_IGNORE
 };
 
+struct mlsResult
+{
+    int ptIndex;
+    Eigen::Vector3f result;
+};
+
 class RGBD_Image_Filtering {
 private:
     Config config;
@@ -156,11 +164,13 @@ private:
     void build_kd_tree();
     std::vector<int> find_k_nearest_pixels(const Vec3f& p, int k,
         float& max_distance2) const;
+    std::vector<int> findNearestbyDist(const Vec3f& poi, float radius) const;
     void compute_average_distances_to_k_nearest_points();
     void adcThreadFunc(int); // For using threads
     void compute_average_and_standard_deviation_of_average_distances();
     void determine_outlier_points();
-    void MajorLeagueSoccer(); // Apply MLS for deleted points
+    void applyMLStoOutliers();
+    void MajorLeagueSoccer(int); // Apply MLS for outlier points
     void dump_outlier_points(int frame_id, std::vector<int>& ref_images);
 
 public:

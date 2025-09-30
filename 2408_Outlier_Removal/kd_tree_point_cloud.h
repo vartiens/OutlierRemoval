@@ -32,6 +32,8 @@ private:
     void _build_kd_tree(int* indices, int n_points, int axis);
     void _find_k_nearest_pixels(int kd_tree_node_index, const Vec3f& query_point, int k,
         MaxHeap& max_heap) const;
+    void _fnbd(int kd_tree_node_index, const Vec3f& query_point, float radius,
+        MaxHeap& max_heap) const;
 public:
     Kd_Tree() : n_points{ 0 } {}
 
@@ -39,6 +41,7 @@ public:
     void set_unprojected_points(const std::vector<Vec3f>& point_wc, int n_pixels);
     void build_kd_tree();
     std::vector<int> find_k_nearest_pixels(const Vec3f& query_point, int k, float& max_distance2) const;
+    std::vector<int> findNearestbyDist(const Vec3f& query_point, float radius) const;
     //int compute_average_distance_to_k_nearest_pixels(const Vec3f& query_point,
     //    int k, float& ave_distance) const;
 };

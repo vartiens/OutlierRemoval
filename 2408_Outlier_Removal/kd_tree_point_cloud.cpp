@@ -156,6 +156,40 @@ void Kd_Tree::_find_k_nearest_pixels(int kd_tree_node_index, const Vec3f& query_
     }
 }
 
+void Kd_Tree::_fnbd(int kd_tree_node_index, const Vec3f& query_point, float radius, MaxHeap& max_heap) const
+{
+    if (kd_tree_node_index == -1 || kd_tree_node_index >= kd_tree_nodes.size()) return;
+
+    const Kd_Tree_Node& kd_tree_node = kd_tree_nodes[kd_tree_node_index];
+
+    const Vec3f& median = point_wc[kd_tree_node.unprojected_pixel_index];
+
+    const float distance2 = squared_distance(query_point, median);
+    max_heap.emplace(distance2, kd_tree_node.unprojected_pixel_index);
+
+    if (distance2 > radius) { // New pop condition - Far than set radius
+        max_heap.pop();
+    }
+
+    const bool isLower = query_point[kd_tree_node.partitioning_axis] < median[kd_tree_node.partitioning_axis];
+    if (isLower) {
+        _fnbd(kd_tree_node.left_child_index, query_point, radius, max_heap);
+    }
+    else {
+        _fnbd(kd_tree_node.right_child_index, query_point, radius, max_heap);
+    }
+
+    const float distance_to_siblings = median[kd_tree_node.partitioning_axis] - query_point[kd_tree_node.partitioning_axis];
+    if (radius > distance_to_siblings * distance_to_siblings) { // Now go by radius
+        if (isLower) {
+            _fnbd(kd_tree_node.right_child_index, query_point, radius, max_heap);
+        }
+        else {
+            _fnbd(kd_tree_node.left_child_index, query_point, radius, max_heap);
+        }
+    }
+}
+
 void Kd_Tree::reset_kd_tree() {
     kd_tree_nodes.clear();
     point_wc.clear();
@@ -185,6 +219,21 @@ std::vector<int> Kd_Tree::find_k_nearest_pixels(
         const auto& p = queue.top();
         result[i] = p.second;
         max_distance2 = std::max(max_distance2, p.first);
+        queue.pop();
+    }
+    return result;
+}
+
+std::vector<int> Kd_Tree::findNearestbyDist(
+    const Vec3f& query_point, float radius)
+    const {
+    MaxHeap queue;
+
+    _fnbd(0, query_point, radius, queue);
+    std::vector<int> result(queue.size());
+    for (int i = 0; i < result.size(); i++) {
+        const auto& p = queue.top();
+        result[i] = p.second;
         queue.pop();
     }
     return result;
