@@ -584,6 +584,14 @@ void RGBD_Image_Filtering::applyMLStoOutliers()
 {
     fprintf(stdout, "    [MLS] Begin\n");
 
+    // Clear the result vec
+    // Why did I forget this
+    for (int i = 0; i < THREAD_CNT_MLS; i++)
+    {
+        resultsMLS[i].clear();
+        resultsMLS[i].reserve(unprojected_points.n_outlier_points / THREAD_CNT_MLS + 1); // Reserve memory space to avoid relocation
+    }
+
     std::vector<std::thread> threads;
     for (int i = 0; i < THREAD_CNT_MLS; i++)
         threads.emplace_back(&RGBD_Image_Filtering::MajorLeagueSoccer, this, i);
@@ -723,6 +731,7 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     fprintf(stdout, "    [process_each_run] finished to process run\n");
     fprintf(stdout, "                       (total time = % .2f [ktb =% .2fms/adc =% .2fms/od =% .2fms/mls =% .2fms/io =% .2fms])\n",
         time_total, time_ktb, time_adc, time_od, time_mls, time_io);
+
     return 1;
 }
 
