@@ -561,7 +561,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             {
                 int idx = y * xLen + x;
                 uint16_t Y = 0;
-                if (true /*!unprojected_points.outlier[idx]*/) // Just output regardless of outlier
+                if (!unprojected_points.outlier[idx])
                 {
                     TYP depth = calDepth(unprojected_points.point_wc[idx], camNo);
                     Y = (uint16_t)depth;
@@ -603,21 +603,19 @@ void RGBD_Image_Filtering::applyMLStoOutliers()
     }
 }
 
-// Is the radius-based neighbor finder working properly?
 void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
 {
     float searchRad = config.mlsDist;
 
-    // Only for outliers
-    int outCnt = 0;
-    for (int query_point_index = tIndex; query_point_index < unprojected_points.n_outlier_points; query_point_index += THREAD_CNT_MLS)
+    for (int query_point_index = tIndex; query_point_index < unprojected_points.n_points; query_point_index += THREAD_CNT_MLS)
     {
-        if (outCnt % 1000 == 0)
-            fprintf(stdout, "    [MLS] Thread #%d Processing outlier #%d\n", tIndex, outCnt++);
+        // Only for non-outliers
+        if (unprojected_points.outlier[query_point_index]) continue;
         
         // 1. Find neighbors from set distance
-        Vec3f poi = unprojected_points.point_wc[outlierIdx[query_point_index]];
+        Vec3f poi = unprojected_points.point_wc[query_point_index];
         std::vector<int> neighbors = findNearestbyDist(poi, searchRad);
+        //std::cout << neighbors.size() << " ";
         
         // 2. Calculate weights for neighbors        
         std::vector<float> weights;

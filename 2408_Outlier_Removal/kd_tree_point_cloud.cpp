@@ -163,6 +163,7 @@ void Kd_Tree::_fnbd(int kd_tree_node_index, const Vec3f& query_point, float radi
     const Kd_Tree_Node& kd_tree_node = kd_tree_nodes[kd_tree_node_index];
 
     const Vec3f& median = point_wc[kd_tree_node.unprojected_pixel_index];
+    // If this is outlier, just return - how?
 
     const float distance2 = squared_distance(query_point, median);
     max_heap.emplace(distance2, kd_tree_node.unprojected_pixel_index);
