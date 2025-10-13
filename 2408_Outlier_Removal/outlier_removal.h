@@ -12,7 +12,7 @@
 // Retain original colors otherwise
 #define DISCARD_COLOR false
 #define THREAD_CNT 32
-#define THREAD_CNT_MLS 128
+#define THREAD_CNT_MLS 32
 #define TYP double // For testing
 
 struct Config {

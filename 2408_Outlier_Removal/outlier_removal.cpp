@@ -561,7 +561,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             {
                 int idx = y * xLen + x;
                 uint16_t Y = 0;
-                if (!unprojected_points.outlier[idx])
+                if (true /*!unprojected_points.outlier[idx]*/)
                 {
                     TYP depth = calDepth(unprojected_points.point_wc[idx], camNo);
                     Y = (uint16_t)depth;
@@ -601,6 +601,12 @@ void RGBD_Image_Filtering::applyMLStoOutliers()
             unprojected_points.point_wc[mr.ptIndex][2] = mr.result[2];
         }
     }
+
+    // Remove all data for current frame
+    for (int i = 0; i < THREAD_CNT_MLS; i++)
+    {
+        resultsMLS[i].clear();
+    }
 }
 
 void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
@@ -609,8 +615,8 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
 
     for (int query_point_index = tIndex; query_point_index < unprojected_points.n_points; query_point_index += THREAD_CNT_MLS)
     {
-        // Only for non-outliers
-        if (unprojected_points.outlier[query_point_index]) continue;
+        // Only for non-outliers - NOT YET
+        //if (unprojected_points.outlier[query_point_index]) continue;
         
         // 1. Find neighbors from set distance
         Vec3f poi = unprojected_points.point_wc[query_point_index];
