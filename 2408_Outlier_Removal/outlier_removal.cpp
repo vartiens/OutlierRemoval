@@ -13,8 +13,11 @@ void Unprojected_Points::reset() {
     pixel_info.clear();
     ave_distance.clear();
     outlier.clear();
-    colorVariance.clear();
-    curvature.clear();
+    //colorVariance.clear();
+    //curvature.clear();
+    minScore = 114514.0f;
+    maxScore = -114514.0f;
+    mlsScore.clear();
 }
 
 void Unprojected_Points::readCameras()
@@ -549,7 +552,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
 }
 
 std::vector<mlsResult> resultsMLS[THREAD_CNT_MLS];
-void RGBD_Image_Filtering::applyMLStoOutliers()
+void RGBD_Image_Filtering::applyMLS()
 {
     fprintf(stdout, "    [MLS] Begin\n");
 
@@ -580,12 +583,16 @@ void RGBD_Image_Filtering::applyMLStoOutliers()
 
 void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
 {
-    // Will replace with variable value
-    // based on curvature & CV
-    float searchRad = config.mlsDist;
-
     for (int query_point_index = tIndex; query_point_index < unprojected_points.n_points; query_point_index += THREAD_CNT_MLS)
-    {        
+    {
+        // 0. Set search radius based on curvature & CV
+        float normScore = unprojected_points.mlsScore[query_point_index];
+        normScore = (normScore - unprojected_points.minScore) /
+            (unprojected_points.maxScore - unprojected_points.minScore);
+
+        // These macros should become Config files
+        float searchRad = MAX_RADIUS - normScore * (MAX_RADIUS - MIN_RADIUS);
+
         // 1. Find neighbors from set distance
         Vec3f poi = unprojected_points.point_wc[query_point_index];
         std::vector<int> neighbors = findNearestbyDist(poi, searchRad);
@@ -683,29 +690,49 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
 
         // 2. Calculate the points' variance of color
         // Save it in unprojected_points
+        cv::Vec3f avg(0, 0, 0);
         for (int nn : neighbors)
         {
-            // Use OpenCV
+            int row = nn / 1920;
+            int col = nn % 1920;
+
+            cv::Vec3i pixel = unprojected_points.cielab.at<cv::Vec3b>(row, col);
+            avg += pixel;
         }
+        avg /= (float)neighbors.size();
 
-        // c. Calculate avg
-
+        // Calculate variance
+        float variance = 0.0f;
         for (int nn : neighbors)
         {
-            // d. Calculate variance
+            int row = nn / 1920;
+            int col = nn % 1920;
+
+            cv::Vec3f pixel = unprojected_points.cielab.at<cv::Vec3b>(row, col);
+            cv::Vec3f diff = pixel - avg;
+            variance += diff.dot(diff);
         }
+        variance /= (float)neighbors.size();
 
         // 3. Calculate the curvature from neighboring points
+        float curv = 0.0f;
+        
+        // 4. Calculate score
+        // Must modify this weight
+        // Testing for variance only - 0 / 1 for now
+        float score = CURV_WEIGHT * curv + VAR_WEIGHT * variance;
+        if (score < unprojected_points.minScore) unprojected_points.minScore = score;
+        if (score > unprojected_points.maxScore) unprojected_points.maxScore = score;
+        unprojected_points.mlsScore[query_point_index] = score;
     }
 }
 
-void RGBD_Image_Filtering::calColorVariance()
+void RGBD_Image_Filtering::calRadiusWeights()
 {
-    // Init color variance and curvature vectors
+    // Init score vector
     for (int i = 0; i < datSize; i++)
     {
-        unprojected_points.curvature.push_back(0);
-        unprojected_points.colorVariance.push_back(0);
+        unprojected_points.mlsScore.push_back(0);
     }
 
     fprintf(stdout, "    [Color variance & curvature] Begin\n");
@@ -720,7 +747,7 @@ void RGBD_Image_Filtering::calColorVariance()
 
 int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_images) {
     static __int64 _start, _freq, _end, _start_tot, _freq_tot, _end_tot;
-    float time_io, time_ktb, time_adc, time_od, time_mls, time_weights, time_cielab, time_total;
+    float time_io, time_ktb, time_mls, time_weights, time_cielab, time_total, time_adc, time_od;
 
     CHECK_TIME_START(_start_tot, _freq_tot);
     fprintf(stdout, "\n    [process_each_run] started to process run with reference camera [");
@@ -738,12 +765,14 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     build_kd_tree();
     CHECK_TIME_END(_start, _end, _freq, time_ktb);
 
+    // Get CIELAB image of the frame
     CHECK_TIME_START(_start, _freq);
     calCielab();
     CHECK_TIME_END(_start, _end, _freq, time_cielab);
 
+    // Calculate scores for all pixels
     CHECK_TIME_START(_start, _freq);
-    calColorVariance();
+    calRadiusWeights();
     CHECK_TIME_END(_start, _end, _freq, time_weights);
 
     /*
@@ -758,11 +787,10 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     CHECK_TIME_END(_start, _end, _freq, time_od);
     */
 
-    // Apply MLS for outliers only
-    // But exclude the "real" outliers
-    // "Real" Outliers will get filtered out in dumping stage
+    // Apply MLS for all pixels
+    // Not outliers anymore
     CHECK_TIME_START(_start, _freq);
-    applyMLStoOutliers();
+    applyMLS();
     CHECK_TIME_END(_start, _end, _freq, time_mls);
 
     float tmp_flt;

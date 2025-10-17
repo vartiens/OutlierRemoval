@@ -17,6 +17,13 @@
 #define THREAD_CNT_MLS 32
 #define TYP double // For testing
 
+// These are for mls radius calculation
+// Gonna move them to config file
+#define MAX_RADIUS 0.06
+#define MIN_RADIUS 0.01
+#define CURV_WEIGHT 0.0
+#define VAR_WEIGHT 1.0
+
 struct Config {
     char config_filename[256];
     char input_file_directory[256], output_file_directory[256], frame_directory[256];//, filename_prefix[256];
@@ -127,11 +134,13 @@ struct Unprojected_Points {
     float ave_of_ave_distances, std_dev_of_ave_distances;
     std::vector<Vec3f> point_wc; // unprojected vertices
     std::vector<Pixel_Info> pixel_info; // input information
-    std::vector<float> colorVariance;
-    std::vector<float> curvature;
+    //std::vector<float> colorVariance;
+    //std::vector<float> curvature;
+    std::vector<float> mlsScore;
     std::vector<float> ave_distance;
     std::vector<bool> outlier;
     cv::Mat cielab; // For saving CIELAB image
+    float minScore, maxScore; // Used for setting MLS radius
 
     Unprojected_Points(): n_points{ 0 }, n_outlier_points{ 0 }, ave_of_ave_distances{ FLT_MAX },
         std_dev_of_ave_distances{ FLT_MAX }  {
@@ -174,8 +183,8 @@ private:
     void adcThreadFunc(int); // For using threads
     void compute_average_and_standard_deviation_of_average_distances();
     void determine_outlier_points();
-    void applyMLStoOutliers();
-    void calColorVariance();
+    void applyMLS();
+    void calRadiusWeights();
     void calCielab();
     void CVThreads(int); // Calculate color variance for all points
     void MajorLeagueSoccer(int); // Apply MLS for all points
