@@ -13,6 +13,8 @@ void Unprojected_Points::reset() {
     pixel_info.clear();
     ave_distance.clear();
     outlier.clear();
+    colorVariance.clear();
+    curvature.clear();
 }
 
 void Unprojected_Points::readCameras()
@@ -166,40 +168,6 @@ int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& conf
     return np;
 }
 
-/*int Unprojected_Points::read_points(std::vector<int>& ref_images, Config& config) {
-    FILE* fp;
-#define LINE_BUFFER_LENGTH 1024
-    char current_line[LINE_BUFFER_LENGTH];
-    Vec3f point_wc_tmp;
-    Pixel_Info pixel_info_tmp;
-
-    int np = 0;
-    for (auto iter = ref_images.begin(); iter != ref_images.end(); iter++) {
-        char filename[1024];
-        sprintf(filename, "%s\\%s\\%s%03d_in.obj", config.input_file_directory, config.frame_directory,
-            config.filename_prefix, *iter); // "in" added to match current format
-        if ((fp = fopen(filename, "r")) == NULL) {
-            fprintf(stdout, "[read_points] No obj file named %s exists...\n", filename);
-            continue;
-        }
-        pixel_info_tmp.ref_cam_id = *iter;
-        while (fgets(current_line, LINE_BUFFER_LENGTH, fp)) {
-            if (current_line[0] == 'v') {
-                sscanf(current_line, "v %f %f %f %f %f %f # (%d, %d)\n",
-                    &point_wc_tmp[0], &point_wc_tmp[1], &point_wc_tmp[2],
-                    &pixel_info_tmp.color[0], &pixel_info_tmp.color[1], &pixel_info_tmp.color[2],
-                    &pixel_info_tmp.pixel_coord[0], &pixel_info_tmp.pixel_coord[1]);
-                point_wc.push_back(point_wc_tmp);
-                pixel_info.push_back(pixel_info_tmp);
-                ave_distance.push_back(0.0f);
-                outlier.push_back(false);
-                np++; 
-            }
-        }
-        fclose(fp);
-    }
-    return np;
-}*/
 
 Command_Line_Processing_Result RGBD_Image_Filtering::read_command_line(char* next_line) {
     // NO ERROR CHECKING!
@@ -551,6 +519,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         }
 
         // For depths
+        // TODO: Moving point new coord issue - maybe later?
         sprintf(string_tmp, "%s\\v%s_depth_1920x1080_yuv420p16le.yuv", d.c_str(), n);
         fil.open(string_tmp, std::ios::app | std::ios::binary);
 
@@ -611,13 +580,12 @@ void RGBD_Image_Filtering::applyMLStoOutliers()
 
 void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
 {
+    // Will replace with variable value
+    // based on curvature & CV
     float searchRad = config.mlsDist;
 
     for (int query_point_index = tIndex; query_point_index < unprojected_points.n_points; query_point_index += THREAD_CNT_MLS)
-    {
-        // Only for non-outliers - NOT YET
-        //if (unprojected_points.outlier[query_point_index]) continue;
-        
+    {        
         // 1. Find neighbors from set distance
         Vec3f poi = unprojected_points.point_wc[query_point_index];
         std::vector<int> neighbors = findNearestbyDist(poi, searchRad);
@@ -681,9 +649,78 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
     fprintf(stdout, "    [MLS] Thread #%d completed\n", tIndex);
 }
 
+// Use OpenCV to get CIELAB image of the frame
+void RGBD_Image_Filtering::calCielab()
+{
+    // Load the frame to opencv Mat
+    cv::Mat bgr(1080, 1920, CV_8UC3);
+    for (int i = 0; i < 1080; i++)
+    {
+        for (int j = 0; j < 1920; j++)
+        {
+            cv::Vec3b& pixel = bgr.at<cv::Vec3b>(i, j);
+            pixel[0] = unprojected_points.pixel_info[i * 1920 + j].color[2];
+            pixel[1] = unprojected_points.pixel_info[i * 1920 + j].color[1];
+            pixel[2] = unprojected_points.pixel_info[i * 1920 + j].color[0];
+        }
+    }
+
+    // Convert to CIELAB
+    cv::cvtColor(bgr, unprojected_points.cielab, cv::COLOR_BGR2Lab);
+}
+
+void RGBD_Image_Filtering::CVThreads(int tIndex)
+{
+    // Maybe change its name?
+    float searchRad = config.mlsDist;
+
+    for (int query_point_index = tIndex; query_point_index < unprojected_points.n_points; query_point_index += THREAD_CNT_MLS)
+    {
+        // 1. Get nearest points using kd-tree
+        // Reuse the mechanic from MLS
+        Vec3f poi = unprojected_points.point_wc[query_point_index];
+        std::vector<int> neighbors = findNearestbyDist(poi, searchRad);
+
+        // 2. Calculate the points' variance of color
+        // Save it in unprojected_points
+        for (int nn : neighbors)
+        {
+            // Use OpenCV
+        }
+
+        // c. Calculate avg
+
+        for (int nn : neighbors)
+        {
+            // d. Calculate variance
+        }
+
+        // 3. Calculate the curvature from neighboring points
+    }
+}
+
+void RGBD_Image_Filtering::calColorVariance()
+{
+    // Init color variance and curvature vectors
+    for (int i = 0; i < datSize; i++)
+    {
+        unprojected_points.curvature.push_back(0);
+        unprojected_points.colorVariance.push_back(0);
+    }
+
+    fprintf(stdout, "    [Color variance & curvature] Begin\n");
+    std::vector<std::thread> threads;
+    for (int i = 0; i < THREAD_CNT_MLS; i++)
+        threads.emplace_back(&RGBD_Image_Filtering::CVThreads, this, i);
+
+    for (auto& th : threads)
+        th.join();
+    fprintf(stdout, "    [Color variance & curvature] Completed\n");
+}
+
 int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_images) {
     static __int64 _start, _freq, _end, _start_tot, _freq_tot, _end_tot;
-    float time_io, time_ktb, time_adc, time_od, time_mls, time_total;
+    float time_io, time_ktb, time_adc, time_od, time_mls, time_weights, time_cielab, time_total;
 
     CHECK_TIME_START(_start_tot, _freq_tot);
     fprintf(stdout, "\n    [process_each_run] started to process run with reference camera [");
@@ -702,6 +739,16 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     CHECK_TIME_END(_start, _end, _freq, time_ktb);
 
     CHECK_TIME_START(_start, _freq);
+    calCielab();
+    CHECK_TIME_END(_start, _end, _freq, time_cielab);
+
+    CHECK_TIME_START(_start, _freq);
+    calColorVariance();
+    CHECK_TIME_END(_start, _end, _freq, time_weights);
+
+    /*
+    * Now that outlier removal isn't needed, do we really need this part?
+    CHECK_TIME_START(_start, _freq);
     compute_average_distances_to_k_nearest_points();
     CHECK_TIME_END(_start, _end, _freq, time_adc);
 
@@ -709,6 +756,7 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     compute_average_and_standard_deviation_of_average_distances();
     determine_outlier_points();
     CHECK_TIME_END(_start, _end, _freq, time_od);
+    */
 
     // Apply MLS for outliers only
     // But exclude the "real" outliers
@@ -725,8 +773,8 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     CHECK_TIME_END(_start_tot, _end_tot, _freq_tot, time_total);
 
     fprintf(stdout, "    [process_each_run] finished to process run\n");
-    fprintf(stdout, "                       (total time = % .2f [ktb =% .2fms/adc =% .2fms/od =% .2fms/mls =% .2fms/io =% .2fms])\n",
-        time_total, time_ktb, time_adc, time_od, time_mls, time_io);
+    fprintf(stdout, "                       (total time = % .2f [ktb =% .2fms/lab =%. 2fms/wts =% .2fms/mls =% .2fms/io =% .2fms])\n",
+        time_total, time_ktb, time_cielab, time_weights, time_mls, time_io);
     return 1;
 }
 

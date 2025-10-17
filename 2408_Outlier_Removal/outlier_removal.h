@@ -7,6 +7,8 @@
 #include<Windows.h>
 #include "glm/glm.hpp"
 #include "Eigen/Eigenvalues"
+#include "Eigen/Dense"
+#include<opencv2/opencv.hpp>
 
 // If true, delete outlier colors
 // Retain original colors otherwise
@@ -125,14 +127,17 @@ struct Unprojected_Points {
     float ave_of_ave_distances, std_dev_of_ave_distances;
     std::vector<Vec3f> point_wc; // unprojected vertices
     std::vector<Pixel_Info> pixel_info; // input information
+    std::vector<float> colorVariance;
+    std::vector<float> curvature;
     std::vector<float> ave_distance;
     std::vector<bool> outlier;
+    cv::Mat cielab; // For saving CIELAB image
 
     Unprojected_Points(): n_points{ 0 }, n_outlier_points{ 0 }, ave_of_ave_distances{ FLT_MAX },
         std_dev_of_ave_distances{ FLT_MAX }  {
     }
     void reset();
-    int read_points(std::vector<int>& ref_images, Config& config);
+    //int read_points(std::vector<int>& ref_images, Config& config);
     int readPointsYUV(std::vector<int>& ref_images, Config& config, int frame_id);
     void readCameras();
 };
@@ -170,8 +175,15 @@ private:
     void compute_average_and_standard_deviation_of_average_distances();
     void determine_outlier_points();
     void applyMLStoOutliers();
-    void MajorLeagueSoccer(int); // Apply MLS for outlier points
+    void calColorVariance();
+    void calCielab();
+    void CVThreads(int); // Calculate color variance for all points
+    void MajorLeagueSoccer(int); // Apply MLS for all points
     void dump_outlier_points(int frame_id, std::vector<int>& ref_images);
+
+    Eigen::Matrix3f xyzMat;/* = {{0.4124564, 0.3575761, 0.1804375},
+        {0.2126729, 0.7151522, 0.0721750},
+        {0.0193339, 0.1191920, 0.9503041} };*/
 
 public:
     void set_config_file(char* filename);
