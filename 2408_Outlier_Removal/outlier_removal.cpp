@@ -417,7 +417,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
     }
     fclose(fp);
 
-    if (config.output_outlier_points_obj) {
+    /*if (config.output_outlier_points_obj) {
         sprintf(string_tmp, "%s.obj", filename);
         fp = fopen(string_tmp, "w");
         for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index++) {
@@ -431,8 +431,9 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             }
         }
         fclose(fp);
-    }
+    }*/
 
+    // Since "outlier" is never set, only VALID points will exist
     if (config.output_valid_points_obj) {
         sprintf(string_tmp, "%s_reverse.obj", filename);
         fp = fopen(string_tmp, "w");
@@ -676,6 +677,8 @@ void RGBD_Image_Filtering::calCielab()
     cv::cvtColor(bgr, unprojected_points.cielab, cv::COLOR_BGR2Lab);
 }
 
+float maxCV, minCV;
+
 void RGBD_Image_Filtering::CVThreads(int tIndex)
 {
     // Maybe change its name?
@@ -724,6 +727,10 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         if (score < unprojected_points.minScore) unprojected_points.minScore = score;
         if (score > unprojected_points.maxScore) unprojected_points.maxScore = score;
         unprojected_points.mlsScore[query_point_index] = score;
+
+        // [DEBUG] For testing
+        if (variance > maxCV) maxCV = variance;
+        if (variance < minCV) minCV = variance;
     }
 }
 
@@ -731,9 +738,8 @@ void RGBD_Image_Filtering::calRadiusWeights()
 {
     // Init score vector
     for (int i = 0; i < datSize; i++)
-    {
         unprojected_points.mlsScore.push_back(0);
-    }
+    maxCV = -114514; minCV = 114514;
 
     fprintf(stdout, "    [Color variance & curvature] Begin\n");
     std::vector<std::thread> threads;
@@ -743,6 +749,8 @@ void RGBD_Image_Filtering::calRadiusWeights()
     for (auto& th : threads)
         th.join();
     fprintf(stdout, "    [Color variance & curvature] Completed\n");
+    fprintf(stdout, "    [Color variance & curvature] CV: %f ~ %f, Score: %f ~ %f\n",
+        minCV, maxCV, unprojected_points.minScore, unprojected_points.maxScore);
 }
 
 int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_images) {
@@ -801,7 +809,7 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     CHECK_TIME_END(_start_tot, _end_tot, _freq_tot, time_total);
 
     fprintf(stdout, "    [process_each_run] finished to process run\n");
-    fprintf(stdout, "                       (total time = % .2f [ktb =% .2fms/lab =%. 2fms/wts =% .2fms/mls =% .2fms/io =% .2fms])\n",
+    fprintf(stdout, "                       (total time = % .2f [ktb =% .2fms/lab =% .2fms/wts =% .2fms/mls =% .2fms/io =% .2fms])\n",
         time_total, time_ktb, time_cielab, time_weights, time_mls, time_io);
     return 1;
 }

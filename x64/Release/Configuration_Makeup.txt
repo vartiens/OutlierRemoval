@@ -1,13 +1,13 @@
-INPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\ETRI_Data\Raw\Makeup
-OUTPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\MasterThesis\mlsOutput\v3
+INPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\ETRI_Data\Raw\Teatime
+OUTPUT_FILE_DIRECTORY = C:\Users\grpicasso\Documents\MIV\MasterThesis\mlsOutput\v6_1f_testing\teatime
 N_NEAREST_POINTS_TO_FIND = 100
 STD_DEV_INTERVAL_FACTOR = 1.25
 OUTPUT_TEXTURE_YUV = 1
 OUTPUT_DEPTH_YUV = 1
 MLS_NEIGHBOR_RADIUS = 0.04
 OUTPUT_OUTLIER_POINTS_OBJ = 0
-OUTPUT_VALID_POINTS_OBJ = 0
-FRAMES = 0 5
+OUTPUT_VALID_POINTS_OBJ = 1
+FRAMES = 0 1
 NUMBER_OF_RUNS = 21
 1 0
 1 1
