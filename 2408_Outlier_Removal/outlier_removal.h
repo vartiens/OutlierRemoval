@@ -21,8 +21,8 @@
 // Gonna move them to config file
 #define MAX_RADIUS 0.06
 #define MIN_RADIUS 0.01
-#define CURV_WEIGHT 0.0
-#define VAR_WEIGHT 1.0
+#define CURV_WEIGHT 0.35
+#define VAR_WEIGHT 0.65 // Color diff is more important
 
 struct Config {
     char config_filename[256];
