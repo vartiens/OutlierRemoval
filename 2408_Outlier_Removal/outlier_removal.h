@@ -27,6 +27,7 @@
 struct Config {
     char config_filename[256];
     char input_file_directory[256], output_file_directory[256], frame_directory[256];//, filename_prefix[256];
+    char camera_file[256];
     int n_nearest_points_to_find;
     float std_dev_interval_factor, mlsDist;
     int output_outlier_points_obj, output_valid_points_obj;
@@ -39,7 +40,7 @@ struct Config {
         output_valid_points_obj{ 0 }, output_texture_yuv{ 0 }, output_depth_yuv{ 0 }, frame_start{ -1 },
         n_frames{ 0 }, number_of_runs{ 0 } {
         config_filename[0] = input_file_directory[0] = output_file_directory[0]
-            = frame_directory[0] = '\0';// = filename_prefix[0] = '\0';
+            = frame_directory[0] = camera_file[0] = '\0';// = filename_prefix[0] = '\0';
     }
 };
 
@@ -148,7 +149,7 @@ struct Unprojected_Points {
     void reset();
     //int read_points(std::vector<int>& ref_images, Config& config);
     int readPointsYUV(std::vector<int>& ref_images, Config& config, int frame_id);
-    void readCameras();
+    void readCameras(char*);
 };
 
 enum Command_Line_Processing_Result {

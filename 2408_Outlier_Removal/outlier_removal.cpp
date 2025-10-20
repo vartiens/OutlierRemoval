@@ -20,10 +20,10 @@ void Unprojected_Points::reset() {
     mlsScore.clear();
 }
 
-void Unprojected_Points::readCameras()
+void Unprojected_Points::readCameras(char* filename)
 {
     std::ifstream jsonReader;
-    jsonReader.open("Cameras.json");
+    jsonReader.open(filename);
 
     Json::Value jsonInfo;
 
@@ -38,7 +38,12 @@ void Unprojected_Points::readCameras()
 
         for (int i = 0; i < 21; i++)
         {
-            Json::Value cam = jsonInfo["cameras"][i]; // Why did I add 1?
+            Json::Value cam = jsonInfo["cameras"][i];
+            if (cam["Name"].asString() == "viewport") // Ignore "viewport" camera, should one exist
+            {
+                i--;
+                continue;
+            }
 
             cameras[i].depthRange[0] = cam["Depth_range"][0].asFloat();
             cameras[i].depthRange[1] = cam["Depth_range"][1].asFloat();
@@ -72,7 +77,7 @@ int Unprojected_Points::readPointsYUV(std::vector<int>& ref_images, Config& conf
     Vec3f point_wc_tmp;
     Pixel_Info pixel_info_tmp;
 
-    readCameras();
+    readCameras(config.camera_file);
     std::cout << "    Cameras read" << std::endl;
     
     // iter stands for camera number
@@ -185,6 +190,11 @@ Command_Line_Processing_Result RGBD_Image_Filtering::read_command_line(char* nex
     if (strcmp(command, "OUTPUT_FILE_DIRECTORY") == 0) {
         sscanf(next_line, "OUTPUT_FILE_DIRECTORY = %s\n", config.output_file_directory); 
         fprintf(stdout, "   - OUTPUT_FILE_DIRECTORY = %s\n", config.output_file_directory);
+        return COMMAND_LINE_PROCESSING_DONE;
+    }
+    if (strcmp(command, "CAMERA_FILE") == 0) {
+        sscanf(next_line, "CAMERA_FILE = %s\n", config.camera_file);
+        fprintf(stdout, "   - CAMERA_FILE = %s\n", config.camera_file);
         return COMMAND_LINE_PROCESSING_DONE;
     }
     if (strcmp(command, "OUTPUT_OUTLIER_POINTS_OBJ") == 0) {

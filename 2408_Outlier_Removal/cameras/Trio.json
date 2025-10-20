@@ -1,0 +1,879 @@
+{
+    "Version": "4.0",
+    "Content_name": "NC_ESV_V1_s05t03",
+    "BoundingBox_center": [
+        0,
+        0,
+        0
+    ],
+    "Fps": 30,
+    "Frames_number": 1850,
+    "Informative": {
+        "Converted_by": "VSRS_to_JSON.py",
+        "Original_units": "mm",
+        "New_units": "m"
+    },
+    "cameras": [
+        {
+            "Name": "viewport",
+            "Position": [
+                0,
+                0,
+                0
+            ],
+            "Rotation": [
+                0,
+                0,
+                0
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+		{
+            "Name": "v00",
+            "Position": [
+                -3.5922758493916156,
+                -0.7291476163546767,
+                -0.6556653677683069
+            ],
+            "Rotation": [
+                18.185038755791492,
+                11.203688123122074,
+                2.567067022477337
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v01",
+            "Position": [
+                -3.587776109279592,
+                -0.4835210402080211,
+                -0.6586214140594193
+            ],
+            "Rotation": [
+                13.703001935706045,
+                11.167714603809017,
+                2.241456392199535
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v02",
+            "Position": [
+                -3.5881982321438697,
+                -0.24055465732458065,
+                -0.6594288015147454
+            ],
+            "Rotation": [
+                7.543966012536592,
+                10.917163563595283,
+                1.2975205101128346
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v03",
+            "Position": [
+                -3.5868597762813015,
+                -0.0019530963184099333,
+                -0.6598038101710078
+            ],
+            "Rotation": [
+                -0.4473402180268853,
+                11.082408425916498,
+                -0.08364388269784638
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v04",
+            "Position": [
+                -3.5858235527998965,
+                0.23945602505732874,
+                -0.6590523109849288
+            ],
+            "Rotation": [
+                -7.684577601163426,
+                11.098706236984846,
+                -1.0129296722779841
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v05",
+            "Position": [
+                -3.5873020179381436,
+                0.4820691859933735,
+                -0.6568583239982763
+            ],
+            "Rotation": [
+                -13.280727493438146,
+                11.076703870410027,
+                -1.748382628548586
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v06",
+            "Position": [
+                -3.5882864843775573,
+                0.7272953816104736,
+                -0.6541042470689759
+            ],
+            "Rotation": [
+                -18.076658757415867,
+                11.06475532178159,
+                -2.5824870518245975
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v07",
+            "Position": [
+                -3.6032150112879306,
+                -0.7306157608954897,
+                -0.8975620357464849
+            ],
+            "Rotation": [
+                16.25989320372666,
+                0.5397791916363802,
+                -0.7970615786093319
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v08",
+            "Position": [
+                -3.6020395995633674,
+                -0.48640887648894715,
+                -0.8990291539712719
+            ],
+            "Rotation": [
+                10.753846987778298,
+                0.21180917830811039,
+                -0.7546735247214684
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v09",
+            "Position": [
+                -3.6026813925047074,
+                -0.24064096802068677,
+                -0.9003631457061839
+            ],
+            "Rotation": [
+                6.217581439794484,
+                0.25759443258315895,
+                -0.9924062583423721
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v10",
+            "Position": [
+                -3.6,
+                2.2569491535787927e-39,
+                -0.9
+            ],
+            "Rotation": [
+                0.0,
+                -0.0,
+                1.1647539116687685e-18
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v11",
+            "Position": [
+                -3.5993089185165643,
+                0.23999668520453574,
+                -0.8989447762236216
+            ],
+            "Rotation": [
+                -6.878513934589795,
+                0.045881600391644135,
+                0.7574175394343152
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v12",
+            "Position": [
+                -3.601357508855486,
+                0.4868233837202127,
+                -0.8969814157693504
+            ],
+            "Rotation": [
+                -11.601998309377048,
+                -0.08171187519031466,
+                0.5871169112701436
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v13",
+            "Position": [
+                -3.6030603400799786,
+                0.730745116982589,
+                -0.8944971046101954
+            ],
+            "Rotation": [
+                -16.49699991216676,
+                0.013103374657844512,
+                0.8177353446742978
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v14",
+            "Position": [
+                -3.6139521871660127,
+                -0.727874386055723,
+                -1.1460301123310332
+            ],
+            "Rotation": [
+                17.98138379047133,
+                -9.406344111171638,
+                -4.147627406588018
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v15",
+            "Position": [
+                -3.611840928164057,
+                -0.48527205602211354,
+                -1.1466071493428809
+            ],
+            "Rotation": [
+                13.331301001916792,
+                -9.898088075380562,
+                -2.963325976589242
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v16",
+            "Position": [
+                -3.6118747688274815,
+                -0.24249072438026822,
+                -1.1477084553526988
+            ],
+            "Rotation": [
+                7.333151487193894,
+                -9.97955955550467,
+                -1.5949639603665668
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v17",
+            "Position": [
+                -3.6118073205691767,
+                -0.002893736667417781,
+                -1.1477647700091755
+            ],
+            "Rotation": [
+                0.1805349727099606,
+                -10.281351007605057,
+                -0.10412824840583797
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v18",
+            "Position": [
+                -3.612468462174407,
+                0.23863732567082085,
+                -1.1472172950355808
+            ],
+            "Rotation": [
+                -6.811736385220733,
+                -9.832926450779752,
+                1.4436337107262731
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v19",
+            "Position": [
+                -3.615203701048571,
+                0.4818071552414242,
+                -1.1448558397112518
+            ],
+            "Rotation": [
+                -12.575383868079335,
+                -9.98900173921914,
+                2.863789194721125
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        },
+        {
+            "Name": "v20",
+            "Position": [
+                -3.6181052411676538,
+                0.7267341005818643,
+                -1.1433693592203344
+            ],
+            "Rotation": [
+                -16.96786531577197,
+                -9.330717839061286,
+                3.7098182767006556
+            ],
+            "Depthmap": 1,
+            "Background": 0,
+            "Depth_range": [
+                1.2,
+                8.4
+            ],
+            "Resolution": [
+                1920,
+                1080
+            ],
+            "Projection": "Perspective",
+            "Focal": [
+                1921.2175079930169,
+                1921.2175079930169
+            ],
+            "Principle_point": [
+                960.0,
+                540.0
+            ],
+            "HasInvalidDepth": false,
+            "BitDepthColor": 8,
+            "BitDepthDepth": 16,
+            "ColorSpace": "YUV420",
+            "DepthColorSpace": "YUV420"
+        }
+    ],
+    "lengthsInMeters": true,
+    "sourceCameraIds": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+    ],
+    "sourceCameraNames": [
+        "v00",
+        "v01",
+        "v02",
+        "v03",
+        "v04",
+        "v05",
+        "v06",
+        "v07",
+        "v08",
+        "v09",
+        "v10",
+        "v11",
+        "v12",
+        "v13",
+        "v14",
+        "v15",
+        "v16",
+        "v17",
+        "v18",
+        "v19",
+        "v20"
+    ]
+}
