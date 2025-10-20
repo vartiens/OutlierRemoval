@@ -28,7 +28,7 @@ void Unprojected_Points::readCameras(char* filename)
     Json::Value jsonInfo;
 
     if (!jsonReader.is_open())
-        printf("Cameras.json not found\n");
+        printf("Camera file not found\n");
     else
     {
         jsonReader >> jsonInfo;
@@ -36,14 +36,13 @@ void Unprojected_Points::readCameras(char* filename)
         //std::vector<vec4> ref_cam_position(REF_CAM_CNT);
         //std::vector<Matrix3x4> ref_cam_matrices(REF_CAM_CNT);
 
+        // If the 1st camera is "viewport" ignore it and get #1~#22
+        int startIdx = 0;
+        if (jsonInfo["cameras"][0]["Name"].asString() == "viewport") startIdx++;
+
         for (int i = 0; i < 21; i++)
         {
-            Json::Value cam = jsonInfo["cameras"][i];
-            if (cam["Name"].asString() == "viewport") // Ignore "viewport" camera, should one exist
-            {
-                i--;
-                continue;
-            }
+            Json::Value cam = jsonInfo["cameras"][i + startIdx];
 
             cameras[i].depthRange[0] = cam["Depth_range"][0].asFloat();
             cameras[i].depthRange[1] = cam["Depth_range"][1].asFloat();

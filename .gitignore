@@ -1,6 +1,6 @@
 .vs/*
 2408_Outlier_Removal/x64/*
 x64/*
-!x64/Release/Cameras.json
-!x64/Release/Configuration_Makeup.txt
+!x64/Release/cameras/*
+!x64/Release/config.txt
 External/opencv/*
