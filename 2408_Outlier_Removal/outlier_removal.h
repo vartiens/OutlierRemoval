@@ -16,6 +16,7 @@
 #define THREAD_CNT 32
 #define THREAD_CNT_MLS 32
 #define TYP double // For testing
+#define OUTLIER_REMOVAL true
 
 // These are for mls radius calculation
 // Gonna move them to config file

@@ -543,7 +543,9 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             {
                 int idx = y * xLen + x;
                 uint16_t Y = 0;
-                if (true /*!unprojected_points.outlier[idx]*/)
+#if OUTLIER_REMOVAL
+                if (!unprojected_points.outlier[idx])
+#endif
                 {
                     TYP depth = calDepth(unprojected_points.point_wc[idx], camNo);
                     Y = (uint16_t)depth;
@@ -784,30 +786,40 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
 
     // Get CIELAB image of the frame
     CHECK_TIME_START(_start, _freq);
+#if !OUTLIER_REMOVAL
     calCielab();
+#endif
     CHECK_TIME_END(_start, _end, _freq, time_cielab);
 
     // Calculate scores for all pixels
     CHECK_TIME_START(_start, _freq);
+#if !OUTLIER_REMOVAL
     calRadiusWeights();
+#endif
     CHECK_TIME_END(_start, _end, _freq, time_weights);
 
-    /*
-    * Now that outlier removal isn't needed, do we really need this part?
+    
+    // For when we need some outlier removal
     CHECK_TIME_START(_start, _freq);
+#if OUTLIER_REMOVAL
     compute_average_distances_to_k_nearest_points();
+#endif
     CHECK_TIME_END(_start, _end, _freq, time_adc);
 
     CHECK_TIME_START(_start, _freq);
+#if OUTLIER_REMOVAL
     compute_average_and_standard_deviation_of_average_distances();
     determine_outlier_points();
+#endif
     CHECK_TIME_END(_start, _end, _freq, time_od);
-    */
+    
 
     // Apply MLS for all pixels
     // Not outliers anymore
     CHECK_TIME_START(_start, _freq);
+#if !OUTLIER_REMOVAL
     applyMLS();
+#endif
     CHECK_TIME_END(_start, _end, _freq, time_mls);
 
     float tmp_flt;
