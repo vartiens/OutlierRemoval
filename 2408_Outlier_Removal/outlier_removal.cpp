@@ -566,7 +566,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
 std::vector<mlsResult> resultsMLS[THREAD_CNT_MLS];
 void RGBD_Image_Filtering::applyMLS()
 {
-    fprintf(stdout, "    [MLS] Begin\n");
+    fprintf(stdout, "    [MLS] Begin\n    ");
 
     std::vector<std::thread> threads;
     for (int i = 0; i < THREAD_CNT_MLS; i++)
@@ -591,6 +591,7 @@ void RGBD_Image_Filtering::applyMLS()
     {
         resultsMLS[i].clear();
     }
+    fprintf(stdout, "\n    [MLS] Completed\n");
 }
 
 void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
@@ -665,7 +666,7 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
         resultsMLS[tIndex].push_back(res);
     }
 
-    fprintf(stdout, "    [MLS] Thread #%d completed\n", tIndex);
+    fprintf(stdout, "#%d ", tIndex);
 }
 
 // Use OpenCV to get CIELAB image of the frame
@@ -688,7 +689,7 @@ void RGBD_Image_Filtering::calCielab()
     cv::cvtColor(bgr, unprojected_points.cielab, cv::COLOR_BGR2Lab);
 }
 
-float maxCV, minCV;
+float maxCurv, minCurv, maxCV, minCV;
 
 void RGBD_Image_Filtering::CVThreads(int tIndex)
 {
@@ -704,7 +705,11 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
 
         // 2. Calculate the points' variance of color
         // Save it in unprojected_points
+
+        // Calculate color average & centroid
         cv::Vec3f avg(0, 0, 0);
+        Vec3f centroid(0, 0, 0);
+        int nSize = neighbors.size();
         for (int nn : neighbors)
         {
             int row = nn / 1920;
@@ -712,8 +717,10 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
 
             cv::Vec3i pixel = unprojected_points.cielab.at<cv::Vec3b>(row, col);
             avg += pixel;
+            centroid += unprojected_points.point_wc[nn];
         }
-        avg /= (float)neighbors.size();
+        avg /= nSize;
+        centroid /= nSize;
 
         // Calculate variance
         float variance = 0.0f;
@@ -729,20 +736,45 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         variance /= (float)neighbors.size();
 
         // 3. Calculate the curvature from neighboring points
-        float curv = 0.0f;
+        // Covariance Matrix
+        Eigen::Matrix3f covMat = Eigen::Matrix3f::Zero();
+        Eigen::Vector3f wCentr(centroid[0], centroid[1], centroid[2]);
+        for (int i = 0; i < nSize; i++)
+        {
+            Vec3f vn = unprojected_points.point_wc[neighbors[i]];
+            Eigen::Vector3f cn(vn[0], vn[1], vn[2]);
+            cn -= wCentr; // cn = Diff from centroid
+            covMat += cn * cn.transpose();
+        }
+
+        // Eigendecomposition
+        Eigen::SelfAdjointEigenSolver<Eigen::Matrix3f> eigenSolver(covMat);
+        if (eigenSolver.info() != Eigen::Success)
+        {
+            std::cerr << "Eigendecomposition Failed!" << std::endl;
+            return;
+        }
+
+        // Calculate curvature w/ eigenvalues
+        Eigen::Vector3f curvVec = eigenSolver.eigenvalues();
+        float curv = curvVec[0] / (curvVec.sum());
+        if (curv < 0.0f) curv = 0.0f; // Can this resolve the decomposition error?
         
         // 4. Calculate score
         // Must modify this weight
-        // Testing for variance only - 0 / 1 for now
-        float score = CURV_WEIGHT * curv + VAR_WEIGHT * variance;
+        float score = CURV_WEIGHT * curv + VAR_WEIGHT * variance / 20000.0f;
         if (score < unprojected_points.minScore) unprojected_points.minScore = score;
         if (score > unprojected_points.maxScore) unprojected_points.maxScore = score;
         unprojected_points.mlsScore[query_point_index] = score;
 
         // [DEBUG] For testing
+        if (curv > maxCurv) maxCurv = curv;
+        if (curv < minCurv) minCurv = curv;
         if (variance > maxCV) maxCV = variance;
         if (variance < minCV) minCV = variance;
     }
+
+    fprintf(stdout, "#%d  ", tIndex);
 }
 
 void RGBD_Image_Filtering::calRadiusWeights()
@@ -750,18 +782,20 @@ void RGBD_Image_Filtering::calRadiusWeights()
     // Init score vector
     for (int i = 0; i < datSize; i++)
         unprojected_points.mlsScore.push_back(0);
-    maxCV = -114514; minCV = 114514;
+    maxCurv = -114514; minCurv = 114514; maxCV = -114514; minCV = 114514;
 
-    fprintf(stdout, "    [Color variance & curvature] Begin\n");
+    fprintf(stdout, "    [Color variance & curvature] Begin\n    ");
     std::vector<std::thread> threads;
     for (int i = 0; i < THREAD_CNT_MLS; i++)
         threads.emplace_back(&RGBD_Image_Filtering::CVThreads, this, i);
 
     for (auto& th : threads)
         th.join();
-    fprintf(stdout, "    [Color variance & curvature] Completed\n");
-    fprintf(stdout, "    [Color variance & curvature] CV: %f ~ %f, Score: %f ~ %f\n",
-        minCV, maxCV, unprojected_points.minScore, unprojected_points.maxScore);
+    fprintf(stdout, "\n    [Color variance & curvature] Completed\n");
+    fprintf(stdout, "    [Color variance & curvature] CV: %f ~ %f, Curv: %f ~ %f\n",
+        minCV, maxCV, minCurv, maxCurv);
+    fprintf(stdout, "    [Color variance & curvature] Score: %f ~ %f\n",
+        unprojected_points.minScore, unprojected_points.maxScore);
 }
 
 int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_images) {
