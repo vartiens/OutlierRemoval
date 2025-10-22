@@ -16,7 +16,7 @@
 #define THREAD_CNT 32
 #define THREAD_CNT_MLS 32
 #define TYP double // For testing
-#define OUTLIER_REMOVAL true
+#define OUTLIER_REMOVAL false
 
 // These are for mls radius calculation
 // Gonna move them to config file
@@ -24,6 +24,7 @@
 #define MIN_RADIUS 0.01
 #define CURV_WEIGHT 0.35
 #define VAR_WEIGHT 0.65 // Color diff is more important
+#define VAR_SIZE 20000.0f // Variance so big, need to keep it level w/ curvature
 
 struct Config {
     char config_filename[256];

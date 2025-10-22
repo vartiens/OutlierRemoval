@@ -287,6 +287,7 @@ std::vector<int> RGBD_Image_Filtering::find_k_nearest_pixels(const Vec3f& p, int
     return kd_tree.find_k_nearest_pixels(p, k, max_distance2);
 }
 
+// Is this not excluding poi itself?
 std::vector<int> RGBD_Image_Filtering::findNearestbyDist(const Vec3f& poi, float radius) const {
     return kd_tree.findNearestbyDist(poi, radius);
 }
@@ -756,13 +757,35 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         }
 
         // Calculate curvature w/ eigenvalues
+        // For some reason THERE IS NO NEIGHBOR
         Eigen::Vector3f curvVec = eigenSolver.eigenvalues();
         float curv = curvVec[0] / (curvVec.sum());
-        if (curv < 0.0f) curv = 0.0f; // Can this resolve the decomposition error?
         
         // 4. Calculate score
         // Must modify this weight
-        float score = CURV_WEIGHT * curv + VAR_WEIGHT * variance / 20000.0f;
+        float score;
+        
+        if (isnan(curv))
+        {
+            // curv is NaN -> no neighbors
+            // No neighbors -> no curvatures -> use CV only
+            score = variance / VAR_SIZE;
+            /*
+            // For debug
+            std::cout << "NaN detected" << std::endl;
+            std::cout << query_point_index << std::endl;
+            std::cout << poi[0] << "|" << poi[1] << "|" << poi[2] << std::endl;
+            std::cout << "curvVec " << curvVec << std::endl;
+            std::cout << "covMat " << covMat << std::endl;
+            std::cout << "wCentr " << wCentr << std::endl;
+            std::cout << "variance " << variance << std::endl;
+            std::cout << "neighbors.size() " << neighbors.size()<< std::endl;
+            std::cout << "avg " << avg << std::endl;
+            std::cout << "centroid " << centroid[0] << "|" << centroid[1] << "|" << centroid[2] << std::endl;*/
+        }
+        else
+            score = CURV_WEIGHT * curv + VAR_WEIGHT * variance / VAR_SIZE;
+
         if (score < unprojected_points.minScore) unprojected_points.minScore = score;
         if (score > unprojected_points.maxScore) unprojected_points.maxScore = score;
         unprojected_points.mlsScore[query_point_index] = score;
