@@ -216,11 +216,40 @@ Command_Line_Processing_Result RGBD_Image_Filtering::read_command_line(char* nex
         fprintf(stdout, "   - OUTPUT_DEPTH_YUV = %d\n", config.output_depth_yuv);
         return COMMAND_LINE_PROCESSING_DONE;
     }
-    if (strcmp(command, "MLS_NEIGHBOR_RADIUS") == 0) {
-        sscanf(next_line, "MLS_NEIGHBOR_RADIUS = %f\n", &config.mlsDist);
-        fprintf(stdout, "   - MLS_NEIGHBOR_RADIUS = %f\n", config.mlsDist);
+
+    // Parameters for CV, curvature & MLS
+    if (strcmp(command, "CV_SEARCH_RADIUS") == 0) {
+        sscanf(next_line, "CV_SEARCH_RADIUS = %f\n", &config.mlsDist);
+        fprintf(stdout, "   - CV_SEARCH_RADIUS = %f\n", config.mlsDist);
         return COMMAND_LINE_PROCESSING_DONE;
     }
+    if (strcmp(command, "MLS_RADIUS_MAX") == 0) {
+        sscanf(next_line, "MLS_RADIUS_MAX = %f\n", &config.mlsRadMax);
+        fprintf(stdout, "   - MLS_RADIUS_MAX = %f\n", config.mlsRadMax);
+        return COMMAND_LINE_PROCESSING_DONE;
+    }
+    if (strcmp(command, "MLS_RADIUS_MIN") == 0) {
+        sscanf(next_line, "MLS_RADIUS_MIN = %f\n", &config.mlsRadMin);
+        fprintf(stdout, "   - MLS_RADIUS_MIN = %f\n", config.mlsRadMin);
+        return COMMAND_LINE_PROCESSING_DONE;
+    }
+    if (strcmp(command, "CURVATURE_WEIGHT") == 0) {
+        sscanf(next_line, "CURVATURE_WEIGHT = %f\n", &config.curvWeight);
+        fprintf(stdout, "   - CURVATURE_WEIGHT = %f\n", config.curvWeight);
+        return COMMAND_LINE_PROCESSING_DONE;
+    }
+    if (strcmp(command, "CV_WEIGHT") == 0) {
+        sscanf(next_line, "CV_WEIGHT = %f\n", &config.varWeight);
+        fprintf(stdout, "   - CV_WEIGHT = %f\n", config.varWeight);
+        return COMMAND_LINE_PROCESSING_DONE;
+    }
+    // Variance so big, need to keep it level w/ curvature
+    if (strcmp(command, "CV_CURVE_RATIO") == 0) {
+        sscanf(next_line, "CV_CURVE_RATIO = %f\n", &config.cvRatio);
+        fprintf(stdout, "   - CV_CURVE_RATIO = %f\n", config.cvRatio);
+        return COMMAND_LINE_PROCESSING_DONE;
+    }
+
     if (strcmp(command, "FRAMES") == 0) {
         sscanf(next_line, "FRAMES = %d %d\n", &config.frame_start, &config.n_frames); 
         fprintf(stdout, "   - FRAMES = %d %d\n", config.frame_start, config.n_frames);
@@ -605,7 +634,7 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
             (unprojected_points.maxScore - unprojected_points.minScore);
 
         // These macros should become Config files
-        float searchRad = MAX_RADIUS - normScore * (MAX_RADIUS - MIN_RADIUS);
+        float searchRad = config.mlsRadMax - normScore * (config.mlsRadMax - config.mlsRadMin);
 
         // 1. Find neighbors from set distance
         Vec3f poi = unprojected_points.point_wc[query_point_index];
@@ -769,7 +798,7 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         {
             // curv is NaN -> no neighbors
             // No neighbors -> no curvatures -> use CV only
-            score = variance / VAR_SIZE;
+            score = variance / config.cvRatio;
             /*
             // For debug
             std::cout << "NaN detected" << std::endl;
@@ -784,7 +813,7 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
             std::cout << "centroid " << centroid[0] << "|" << centroid[1] << "|" << centroid[2] << std::endl;*/
         }
         else
-            score = CURV_WEIGHT * curv + VAR_WEIGHT * variance / VAR_SIZE;
+            score = config.curvWeight * curv + config.varWeight * variance / config.cvRatio;
 
         if (score < unprojected_points.minScore) unprojected_points.minScore = score;
         if (score > unprojected_points.maxScore) unprojected_points.maxScore = score;
