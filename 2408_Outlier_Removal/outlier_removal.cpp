@@ -707,6 +707,11 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
         unprojected_points.curvature[query_point_index] = isnan(normCurv) ? 0.0f : normCurv;
         unprojected_points.colorVar[query_point_index] = normCV;
 
+        // Fast increase if closer to 0, slow increase otherwise
+        // Linear: just use normScore
+        // Root: f(x) = c^(1/k)
+        normScore = pow(normScore, 1.0 / 2.0);
+        // Map it in reverse
         float searchRad = config.mlsRadMax - normScore * (config.mlsRadMax - config.mlsRadMin);
 
         // 1. Find neighbors from set distance
