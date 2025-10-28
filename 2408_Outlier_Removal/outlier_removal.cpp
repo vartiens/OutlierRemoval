@@ -13,11 +13,8 @@ void Unprojected_Points::reset() {
     pixel_info.clear();
     ave_distance.clear();
     outlier.clear();
-    //colorVariance.clear();
-    //curvature.clear();
-    minScore = 114514.0f;
-    maxScore = -114514.0f;
-    mlsScore.clear();
+    curvature.clear();
+    colorVar.clear();
 }
 
 void Unprojected_Points::readCameras(char* filename)
@@ -233,22 +230,23 @@ Command_Line_Processing_Result RGBD_Image_Filtering::read_command_line(char* nex
         fprintf(stdout, "   - MLS_RADIUS_MIN = %f\n", config.mlsRadMin);
         return COMMAND_LINE_PROCESSING_DONE;
     }
-    if (strcmp(command, "CURVATURE_WEIGHT") == 0) {
-        sscanf(next_line, "CURVATURE_WEIGHT = %f\n", &config.curvWeight);
-        fprintf(stdout, "   - CURVATURE_WEIGHT = %f\n", config.curvWeight);
-        return COMMAND_LINE_PROCESSING_DONE;
-    }
-    if (strcmp(command, "CV_WEIGHT") == 0) {
-        sscanf(next_line, "CV_WEIGHT = %f\n", &config.varWeight);
-        fprintf(stdout, "   - CV_WEIGHT = %f\n", config.varWeight);
-        return COMMAND_LINE_PROCESSING_DONE;
-    }
-    // Variance so big, need to keep it level w/ curvature
-    if (strcmp(command, "CV_CURVE_RATIO") == 0) {
-        sscanf(next_line, "CV_CURVE_RATIO = %f\n", &config.cvRatio);
-        fprintf(stdout, "   - CV_CURVE_RATIO = %f\n", config.cvRatio);
-        return COMMAND_LINE_PROCESSING_DONE;
-    }
+    // Changed to MAX of both values, maybe these are useless
+    //if (strcmp(command, "CURVATURE_WEIGHT") == 0) {
+    //    sscanf(next_line, "CURVATURE_WEIGHT = %f\n", &config.curvWeight);
+    //    fprintf(stdout, "   - CURVATURE_WEIGHT = %f\n", config.curvWeight);
+    //    return COMMAND_LINE_PROCESSING_DONE;
+    //}
+    //if (strcmp(command, "CV_WEIGHT") == 0) {
+    //    sscanf(next_line, "CV_WEIGHT = %f\n", &config.varWeight);
+    //    fprintf(stdout, "   - CV_WEIGHT = %f\n", config.varWeight);
+    //    return COMMAND_LINE_PROCESSING_DONE;
+    //}
+    //// Variance so big, need to keep it level w/ curvature
+    //if (strcmp(command, "CV_CURVE_RATIO") == 0) {
+    //    sscanf(next_line, "CV_CURVE_RATIO = %f\n", &config.cvRatio);
+    //    fprintf(stdout, "   - CV_CURVE_RATIO = %f\n", config.cvRatio);
+    //    return COMMAND_LINE_PROCESSING_DONE;
+    //}
 
     if (strcmp(command, "FRAMES") == 0) {
         sscanf(next_line, "FRAMES = %d %d\n", &config.frame_start, &config.n_frames); 
@@ -287,6 +285,7 @@ void RGBD_Image_Filtering::read_configuration_file(const char* filename) {
     fprintf(stdout, "\n  ************************************************************\n");
     while (fgets(next_line, INPUT_LINE_LENGTH, fp_cf)) {
         Command_Line_Processing_Result result = read_command_line(next_line);
+        // For camera designations
         if (result == COMMAND_LINE_PROCESSING_HANDLE_RUNS) {
             for (int i = 0; i < config.number_of_runs; i++) {
                 int n_images;
@@ -423,6 +422,8 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
     int camNo;
     std::string t = std::string(config.output_file_directory) + "\\texture";
     std::string d = std::string(config.output_file_directory) + "\\depth";
+    std::string c = std::string(config.output_file_directory) + "\\curve";
+    std::string cv = std::string(config.output_file_directory) + "\\CV";
     char n[3];
 
     // Create output directory
@@ -553,6 +554,8 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         fil.close();
     }
 
+    const uint16_t tmp = 32768;
+
     if (config.output_depth_yuv) {
         std::cout << "    Output survivors' depths to yuv..." << std::endl;
         if (!CreateDirectoryA(d.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
@@ -585,11 +588,66 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         }
 
         // 2. Write remaining values (all 32768)
-        uint16_t tmp = 32768;
         for (int i = 0; i < datSize / 2; i++)
             fil.write(reinterpret_cast<const char*>(&tmp), sizeof(uint16_t));
         fil.close();
     }
+
+#if OUTPUT_WEIGHTS
+    // DEBUG: Print the curvatures
+    std::cout << "    Output survivors' curves to yuv..." << std::endl;
+    if (!CreateDirectoryA(c.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
+    {
+        std::cout << "Failed to create output directory for curve" << std::endl;
+        return;
+    }
+
+    sprintf(string_tmp, "%s\\v%s_curve_1920x1080_yuv420p16le.yuv", c.c_str(), n);
+    fil.open(string_tmp, std::ios::app | std::ios::binary);
+
+    // Write Y: 32768 * normalized_curvature
+    for (int y = 0; y < yLen; y++)
+    {
+        for (int x = 0; x < xLen; x++)
+        {
+            int idx = y * xLen + x;
+            uint16_t Y = static_cast<uint16_t>(unprojected_points.curvature[idx] * 32768);
+            fil.write(reinterpret_cast<const char*>(&Y), sizeof(uint16_t));
+        }
+    }
+
+    // 2. Write remaining values (all 32768)
+    for (int i = 0; i < datSize / 2; i++)
+        fil.write(reinterpret_cast<const char*>(&tmp), sizeof(uint16_t));
+    fil.close();
+
+    // DEBUG: Print the CVs
+    std::cout << "    Output survivors' CVs to yuv..." << std::endl;
+    if (!CreateDirectoryA(cv.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
+    {
+        std::cout << "Failed to create output directory for CV" << std::endl;
+        return;
+    }
+
+    sprintf(string_tmp, "%s\\v%s_CV_1920x1080_yuv420p16le.yuv", cv.c_str(), n);
+    fil.open(string_tmp, std::ios::app | std::ios::binary);
+
+    // Write Y: 32768 * normalized_CV
+    for (int y = 0; y < yLen; y++)
+    {
+        for (int x = 0; x < xLen; x++)
+        {
+            int idx = y * xLen + x;
+            uint16_t Y = static_cast<uint16_t>(unprojected_points.colorVar[idx] * 32768);
+            fil.write(reinterpret_cast<const char*>(&Y), sizeof(uint16_t));
+        }
+    }
+
+    // 2. Write remaining values (all 32768)
+    for (int i = 0; i < datSize / 2; i++)
+        fil.write(reinterpret_cast<const char*>(&tmp), sizeof(uint16_t));
+    fil.close();
+#endif
 
 }
 
@@ -624,16 +682,31 @@ void RGBD_Image_Filtering::applyMLS()
     fprintf(stdout, "\n    [MLS] Completed\n");
 }
 
+float maxCurv, minCurv, maxCV, minCV;
+
 void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
 {
     for (int query_point_index = tIndex; query_point_index < unprojected_points.n_points; query_point_index += THREAD_CNT_MLS)
     {
-        // 0. Set search radius based on curvature & CV
-        float normScore = unprojected_points.mlsScore[query_point_index];
-        normScore = (normScore - unprojected_points.minScore) /
-            (unprojected_points.maxScore - unprojected_points.minScore);
+        // 0. Get search radius based on curvature & CV
+        float normCurv = unprojected_points.curvature[query_point_index];
+        float normCV = unprojected_points.colorVar[query_point_index];
+        float normScore;
 
-        // These macros should become Config files
+        // If curvature is NaN, just apply CV only
+        if (!isnan(normCurv))
+        {
+            normCurv = (normCurv - minCurv) / (maxCurv - minCurv);
+            normCV = (normCV - minCV) / (maxCV - minCV);
+            normScore = std::max(normCurv, normCV);
+        }
+        else
+            normScore = (normCV - minCV) / (maxCV - minCV);
+
+        // DEBUG: set weights to normalized version
+        unprojected_points.curvature[query_point_index] = isnan(normCurv) ? 0.0f : normCurv;
+        unprojected_points.colorVar[query_point_index] = normCV;
+
         float searchRad = config.mlsRadMax - normScore * (config.mlsRadMax - config.mlsRadMin);
 
         // 1. Find neighbors from set distance
@@ -719,8 +792,6 @@ void RGBD_Image_Filtering::calCielab()
     cv::cvtColor(bgr, unprojected_points.cielab, cv::COLOR_BGR2Lab);
 }
 
-float maxCurv, minCurv, maxCV, minCV;
-
 void RGBD_Image_Filtering::CVThreads(int tIndex)
 {
     // Maybe change its name?
@@ -735,7 +806,6 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
 
         // 2. Calculate the points' variance of color
         // Save it in unprojected_points
-
         // Calculate color average & centroid
         cv::Vec3f avg(0, 0, 0);
         Vec3f centroid(0, 0, 0);
@@ -786,54 +856,33 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         }
 
         // Calculate curvature w/ eigenvalues
-        // For some reason THERE IS NO NEIGHBOR
+        // For some points THERE IS NO NEIGHBOR
         Eigen::Vector3f curvVec = eigenSolver.eigenvalues();
         float curv = curvVec[0] / (curvVec.sum());
         
-        // 4. Calculate score
-        // Must modify this weight
-        float score;
-        
-        if (isnan(curv))
-        {
-            // curv is NaN -> no neighbors
-            // No neighbors -> no curvatures -> use CV only
-            score = variance / config.cvRatio;
-            /*
-            // For debug
-            std::cout << "NaN detected" << std::endl;
-            std::cout << query_point_index << std::endl;
-            std::cout << poi[0] << "|" << poi[1] << "|" << poi[2] << std::endl;
-            std::cout << "curvVec " << curvVec << std::endl;
-            std::cout << "covMat " << covMat << std::endl;
-            std::cout << "wCentr " << wCentr << std::endl;
-            std::cout << "variance " << variance << std::endl;
-            std::cout << "neighbors.size() " << neighbors.size()<< std::endl;
-            std::cout << "avg " << avg << std::endl;
-            std::cout << "centroid " << centroid[0] << "|" << centroid[1] << "|" << centroid[2] << std::endl;*/
-        }
-        else
-            score = config.curvWeight * curv + config.varWeight * variance / config.cvRatio;
+        // 4. Save curvature & CV
+        // NaN checking will be done while calculating score
+        unprojected_points.curvature[query_point_index] = curv;
+        unprojected_points.colorVar[query_point_index] = variance;
 
-        if (score < unprojected_points.minScore) unprojected_points.minScore = score;
-        if (score > unprojected_points.maxScore) unprojected_points.maxScore = score;
-        unprojected_points.mlsScore[query_point_index] = score;
-
-        // [DEBUG] For testing
+        // NaNs are always unordered, so no worries
         if (curv > maxCurv) maxCurv = curv;
         if (curv < minCurv) minCurv = curv;
         if (variance > maxCV) maxCV = variance;
         if (variance < minCV) minCV = variance;
     }
 
-    fprintf(stdout, "#%d  ", tIndex);
+    fprintf(stdout, "#%d ", tIndex);
 }
 
 void RGBD_Image_Filtering::calRadiusWeights()
 {
     // Init score vector
     for (int i = 0; i < datSize; i++)
-        unprojected_points.mlsScore.push_back(0);
+    {
+        unprojected_points.curvature.push_back(0);
+        unprojected_points.colorVar.push_back(0);
+    }
     maxCurv = -114514; minCurv = 114514; maxCV = -114514; minCV = 114514;
 
     fprintf(stdout, "    [Color variance & curvature] Begin\n    ");
@@ -846,8 +895,6 @@ void RGBD_Image_Filtering::calRadiusWeights()
     fprintf(stdout, "\n    [Color variance & curvature] Completed\n");
     fprintf(stdout, "    [Color variance & curvature] CV: %f ~ %f, Curv: %f ~ %f\n",
         minCV, maxCV, minCurv, maxCurv);
-    fprintf(stdout, "    [Color variance & curvature] Score: %f ~ %f\n",
-        unprojected_points.minScore, unprojected_points.maxScore);
 }
 
 int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_images) {

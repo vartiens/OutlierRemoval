@@ -14,9 +14,10 @@
 // Retain original colors otherwise
 #define DISCARD_COLOR false
 #define THREAD_CNT 32
-#define THREAD_CNT_MLS 32
+#define THREAD_CNT_MLS 64
 #define TYP double // For testing
 #define OUTLIER_REMOVAL false // Only if removal is needed
+#define OUTPUT_WEIGHTS false // When CV & curve yuv files are needed
 
 struct Config {
     char config_filename[256];
@@ -136,11 +137,10 @@ struct Unprojected_Points {
     std::vector<Pixel_Info> pixel_info; // input information
     //std::vector<float> colorVariance;
     //std::vector<float> curvature;
-    std::vector<float> mlsScore;
+    std::vector<float> curvature, colorVar;
     std::vector<float> ave_distance;
     std::vector<bool> outlier;
     cv::Mat cielab; // For saving CIELAB image
-    float minScore, maxScore; // Used for setting MLS radius
 
     Unprojected_Points(): n_points{ 0 }, n_outlier_points{ 0 }, ave_of_ave_distances{ FLT_MAX },
         std_dev_of_ave_distances{ FLT_MAX }  {
