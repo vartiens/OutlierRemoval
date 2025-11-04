@@ -651,10 +651,17 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
 
 }
 
+float maxCurv, minCurv, maxCV, minCV;
+
 std::vector<mlsResult> resultsMLS[THREAD_CNT_MLS];
 void RGBD_Image_Filtering::applyMLS()
 {
-    fprintf(stdout, "    [MLS] Begin\n    ");
+    fprintf(stdout, "    [MLS] Begin\n");
+
+    // Apply log on min & max CV values
+    maxCV = log10(maxCV + 1);
+    minCV = log10(minCV + 1);
+    fprintf(stdout, "    [MLS] log(CV): %f ~ %f\n    ", minCV, maxCV);
 
     std::vector<std::thread> threads;
     for (int i = 0; i < THREAD_CNT_MLS; i++)
@@ -682,8 +689,6 @@ void RGBD_Image_Filtering::applyMLS()
     fprintf(stdout, "\n    [MLS] Completed\n");
 }
 
-float maxCurv, minCurv, maxCV, minCV;
-
 void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
 {
     for (int query_point_index = tIndex; query_point_index < unprojected_points.n_points; query_point_index += THREAD_CNT_MLS)
@@ -692,6 +697,9 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
         float normCurv = unprojected_points.curvature[query_point_index];
         float normCV = unprojected_points.colorVar[query_point_index];
         float normScore;
+
+        // Apply log transform for CV - address outlier (too large)
+        normCV = log10(normCV + 1);
 
         // If curvature is NaN, just apply CV only
         if (!isnan(normCurv))
@@ -703,7 +711,7 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
         else
             normScore = (normCV - minCV) / (maxCV - minCV);
 
-        // DEBUG: set weights to normalized version
+        // DEBUG: Set weights to normalized version
         unprojected_points.curvature[query_point_index] = isnan(normCurv) ? 0.0f : normCurv;
         unprojected_points.colorVar[query_point_index] = normCV;
 

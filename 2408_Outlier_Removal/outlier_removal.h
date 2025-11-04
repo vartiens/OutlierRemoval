@@ -17,7 +17,7 @@
 #define THREAD_CNT_MLS 64
 #define TYP double // For testing
 #define OUTLIER_REMOVAL false // Only if removal is needed
-#define OUTPUT_WEIGHTS false // When CV & curve yuv files are needed
+#define OUTPUT_WEIGHTS true // When CV & curve yuv files are needed
 
 struct Config {
     char config_filename[256];
