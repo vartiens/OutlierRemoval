@@ -718,7 +718,7 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
         // Fast increase if closer to 0, slow increase otherwise
         // Linear: just use normScore
         // Root: f(x) = c^(1/k)
-        normScore = pow(normScore, 1.0 / 2.0);
+        //normScore = pow(normScore, 1.0 / 2.0);
         // Map it in reverse
         float searchRad = config.mlsRadMax - normScore * (config.mlsRadMax - config.mlsRadMin);
 
