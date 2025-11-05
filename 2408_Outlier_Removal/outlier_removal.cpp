@@ -593,7 +593,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         fil.close();
     }
 
-#if OUTPUT_WEIGHTS
+#if OUTPUT_WEIGHTS && !OUTLIER_REMOVAL
     // DEBUG: Print the curvatures
     std::cout << "    Output survivors' curves to yuv..." << std::endl;
     if (!CreateDirectoryA(c.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
@@ -706,7 +706,8 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
         {
             normCurv = (normCurv - minCurv) / (maxCurv - minCurv);
             normCV = (normCV - minCV) / (maxCV - minCV);
-            normScore = std::max(normCurv, normCV);
+            //normScore = std::max(normCurv, normCV);
+            normScore = (normCV - minCV) / (maxCV - minCV); // Disable Curvature for now
         }
         else
             normScore = (normCV - minCV) / (maxCV - minCV);
@@ -714,6 +715,7 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
         // DEBUG: Set weights to normalized version
         unprojected_points.curvature[query_point_index] = isnan(normCurv) ? 0.0f : normCurv;
         unprojected_points.colorVar[query_point_index] = normCV;
+        //continue; // FOR CV & CURVATURE TESTING
 
         // Fast increase if closer to 0, slow increase otherwise
         // Linear: just use normScore
@@ -990,7 +992,11 @@ int RGBD_Image_Filtering::process_each_frame(int frame_id) {
     for (int run_id = 0; run_id < config.number_of_runs; run_id++)
         process_each_run(frame_id, config.ref_images_in_run[run_id]);
     CHECK_TIME_END(_start, _end, _freq, _compute_time);
-    fprintf(stdout, "  [process_each_frame] finished to process frame (total time = %.2fms)\n", _compute_time);
+    
+    float timeSec = _compute_time / 1000.0f;
+    int timeMin = (int)timeSec / 60;
+    fprintf(stdout, "  [process_each_frame] finished to process frame (total time = %dmin %.5fsec)\n"
+        , timeMin,  timeSec - timeMin * 60.0);
     return 1;
 }
 
