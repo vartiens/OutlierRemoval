@@ -593,7 +593,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         fil.close();
     }
 
-#if OUTPUT_WEIGHTS && !OUTLIER_REMOVAL
+#if OUTPUT_WEIGHTS
     // DEBUG: Print the curvatures
     std::cout << "    Output survivors' curves to yuv..." << std::endl;
     if (!CreateDirectoryA(c.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
@@ -693,6 +693,8 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
 {
     for (int query_point_index = tIndex; query_point_index < unprojected_points.n_points; query_point_index += THREAD_CNT_MLS)
     {
+        if (unprojected_points.outlier[query_point_index]) continue;
+
         // 0. Get search radius based on curvature & CV
         float normCurv = unprojected_points.curvature[query_point_index];
         float normCV = unprojected_points.colorVar[query_point_index];
@@ -726,7 +728,7 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
 
         // 1. Find neighbors from set distance
         Vec3f poi = unprojected_points.point_wc[query_point_index];
-        std::vector<int> neighbors = findNearestbyDist(poi, searchRad);
+        std::vector<int> neighbors = findNearestbyDist(poi, searchRad * searchRad);
         //std::cout << neighbors.size() << " ";
         
         // 2. Calculate weights for neighbors        
@@ -817,7 +819,8 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         // 1. Get nearest points using kd-tree
         // Reuse the mechanic from MLS
         Vec3f poi = unprojected_points.point_wc[query_point_index];
-        std::vector<int> neighbors = findNearestbyDist(poi, searchRad);
+        if (unprojected_points.outlier[query_point_index] == true) continue;
+        std::vector<int> neighbors = findNearestbyDist(poi, searchRad * searchRad);
 
         // 2. Calculate the points' variance of color
         // Save it in unprojected_points
@@ -892,6 +895,8 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
 
 void RGBD_Image_Filtering::calRadiusWeights()
 {
+    kd_tree.setOutlier(unprojected_points.outlier);
+
     // Init score vector
     for (int i = 0; i < datSize; i++)
     {
@@ -934,18 +939,8 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
 
     // Get CIELAB image of the frame
     CHECK_TIME_START(_start, _freq);
-#if !OUTLIER_REMOVAL
     calCielab();
-#endif
     CHECK_TIME_END(_start, _end, _freq, time_cielab);
-
-    // Calculate scores for all pixels
-    CHECK_TIME_START(_start, _freq);
-#if !OUTLIER_REMOVAL
-    calRadiusWeights();
-#endif
-    CHECK_TIME_END(_start, _end, _freq, time_weights);
-
     
     // For when we need some outlier removal
     CHECK_TIME_START(_start, _freq);
@@ -961,13 +956,17 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
 #endif
     CHECK_TIME_END(_start, _end, _freq, time_od);
     
+    // Calculate scores for all pixels
+    // Must be done after outlier removal
+    // Except outliers
+    CHECK_TIME_START(_start, _freq);
+    calRadiusWeights();
+    CHECK_TIME_END(_start, _end, _freq, time_weights);
 
     // Apply MLS for all pixels
-    // Not outliers anymore
+    // Except outliers
     CHECK_TIME_START(_start, _freq);
-#if !OUTLIER_REMOVAL
     applyMLS();
-#endif
     CHECK_TIME_END(_start, _end, _freq, time_mls);
 
     float tmp_flt;

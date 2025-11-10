@@ -161,9 +161,10 @@ void Kd_Tree::_fnbd(int kd_tree_node_index, const Vec3f& query_point, float radi
     if (kd_tree_node_index == -1 || kd_tree_node_index >= kd_tree_nodes.size()) return;
 
     const Kd_Tree_Node& kd_tree_node = kd_tree_nodes[kd_tree_node_index];
+    // If this is outlier, just return
+    if (outlier[kd_tree_node.unprojected_pixel_index]) return;
 
     const Vec3f& median = point_wc[kd_tree_node.unprojected_pixel_index];
-    // If this is outlier, just return - how?
 
     const float distance2 = squared_distance(query_point, median);
     max_heap.emplace(distance2, kd_tree_node.unprojected_pixel_index);
@@ -200,6 +201,11 @@ void Kd_Tree::reset_kd_tree() {
 void Kd_Tree::set_unprojected_points(const std::vector<Vec3f>& point_wc, int n_unprojected_points) {
     this->point_wc = point_wc;
     this->n_points = n_unprojected_points;
+}
+
+void Kd_Tree::setOutlier(const std::vector<bool>& outlier)
+{
+    this->outlier = outlier;
 }
 
 void Kd_Tree::build_kd_tree() {
