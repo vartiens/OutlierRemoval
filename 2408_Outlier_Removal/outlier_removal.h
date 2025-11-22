@@ -24,7 +24,7 @@ struct Config {
     char input_file_directory[256], output_file_directory[256], frame_directory[256];//, filename_prefix[256];
     char camera_file[256];
     int n_nearest_points_to_find;
-    float std_dev_interval_factor;
+    float std_dev_interval_factor, std_dev_lenient_value;
 
     // CV, curv & MLS parameters
     float mlsDist, mlsRadMax, mlsRadMin, curvWeight, varWeight, cvRatio;
@@ -35,7 +35,7 @@ struct Config {
     int number_of_runs;
     std::vector<std::vector<int>> ref_images_in_run;
 
-    Config() : n_nearest_points_to_find{ 3 }, std_dev_interval_factor{ 3.0f }, output_outlier_points_obj{ 0 },
+    Config() : n_nearest_points_to_find{ 3 }, std_dev_interval_factor{ 3.0f }, std_dev_lenient_value{ 4.0f }, output_outlier_points_obj{ 0 },
         mlsDist { 1.0f }, mlsRadMax{ 1.0f }, mlsRadMin{ 1.0f }, curvWeight{ 1.0f }, varWeight{ 1.0f }, cvRatio{ 1.0f },
         output_valid_points_obj{ 0 }, output_texture_yuv{ 0 }, output_depth_yuv{ 0 }, frame_start{ -1 },
         n_frames{ 0 }, number_of_runs{ 0 } {
@@ -139,7 +139,7 @@ struct Unprojected_Points {
     //std::vector<float> curvature;
     std::vector<float> curvature, colorVar;
     std::vector<float> ave_distance;
-    std::vector<bool> outlier;
+    std::vector<outlierType> outlier;
     cv::Mat cielab; // For saving CIELAB image
 
     Unprojected_Points(): n_points{ 0 }, n_outlier_points{ 0 }, ave_of_ave_distances{ FLT_MAX },

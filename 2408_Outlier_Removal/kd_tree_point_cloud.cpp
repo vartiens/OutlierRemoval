@@ -203,7 +203,7 @@ void Kd_Tree::set_unprojected_points(const std::vector<Vec3f>& point_wc, int n_u
     this->n_points = n_unprojected_points;
 }
 
-void Kd_Tree::setOutlier(const std::vector<bool>& outlier)
+void Kd_Tree::setOutlier(const std::vector<outlierType>& outlier)
 {
     this->outlier = outlier;
 }
