@@ -729,23 +729,42 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
         // 1. Find neighbors from set distance
         Vec3f poi = unprojected_points.point_wc[query_point_index];
         std::vector<int> neighbors = findNearestbyDist(poi, searchRad * searchRad);
-        //std::cout << neighbors.size() << " ";
         
-        // 2. Calculate weights for neighbors        
+        // What is going on here
+        // 2. Calculate weights for neighbors
         std::vector<float> weights;
-        for (int nn : neighbors)
+        int nSize = neighbors.size();
+
+        for (int xx = 0; xx < nSize; xx++)
         {
+            int nn = neighbors[xx];
+            if (nn == query_point_index)
+            {
+                neighbors.erase(neighbors.begin() + xx);
+                continue; // Exclude its own point
+            }
             float dist = squared_distance(poi, unprojected_points.point_wc[nn]);
             float weight = -dist / (searchRad * searchRad);
             weight = exp(weight);
             weights.push_back(weight);
+            //std::cout << "|" << weight << "|";
         }
 
         // 3. Local plane fitting w/ weight
         // a. Weighted center of mass
-        int nSize = neighbors.size();
+        nSize = neighbors.size();
         Vec3f sum = Vec3f(0, 0, 0);
         float wSum = 0;
+        
+        if (nSize == 0)
+        {
+            Eigen::Vector3f thisPt(poi[0], poi[1], poi[2]);
+            mlsResult res = { query_point_index, thisPt };
+            resultsMLS[tIndex].push_back(res);
+            //unprojected_points.outlier[query_point_index] = true; // No processing
+            continue;
+        }
+
         for (int i = 0; i < nSize; i++)
         {
             sum += weights[i] * unprojected_points.point_wc[neighbors[i]];
@@ -767,7 +786,11 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
         Eigen::SelfAdjointEigenSolver<Eigen::Matrix3f> eigenSolver(covMat);
         if (eigenSolver.info() != Eigen::Success)
         {
-            std::cerr << "Eigendecomposition Failed!" << std::endl;
+            std::cerr << "Eigendecomposition Failed!" << std::endl
+                << "neighbor: " << neighbors.size() << std::endl
+                << "covMat: " << covMat << std::endl
+                << "wSum: " << wSum << std::endl;
+                //<< "weights: " << weights << std::endl;
             return;
         }
         Eigen::Vector3f normVec = eigenSolver.eigenvectors().col(0); // Normal = 1st eigenVec
@@ -807,6 +830,8 @@ void RGBD_Image_Filtering::calCielab()
 
     // Convert to CIELAB
     cv::cvtColor(bgr, unprojected_points.cielab, cv::COLOR_BGR2Lab);
+    //cv::imshow("Image", unprojected_points.cielab);
+    //cv::waitKey(0);
 }
 
 void RGBD_Image_Filtering::CVThreads(int tIndex)
@@ -825,6 +850,9 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         // 2. Calculate the points' variance of color
         // Save it in unprojected_points
         // Calculate color average & centroid
+
+        // WHAT IF NSIZE IS 0?
+        // Why is there no neighbors?
         cv::Vec3f avg(0, 0, 0);
         Vec3f centroid(0, 0, 0);
         int nSize = neighbors.size();
@@ -851,7 +879,7 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
             cv::Vec3f diff = pixel - avg;
             variance += diff.dot(diff);
         }
-        variance /= (float)neighbors.size();
+        variance /= nSize;
 
         // 3. Calculate the curvature from neighboring points
         // Covariance Matrix
@@ -878,6 +906,11 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         Eigen::Vector3f curvVec = eigenSolver.eigenvalues();
         float curv = curvVec[0] / (curvVec.sum());
         
+        if (isnan(variance))
+        {
+            variance = 0; // What?
+        }
+
         // 4. Save curvature & CV
         // NaN checking will be done while calculating score
         unprojected_points.curvature[query_point_index] = curv;
