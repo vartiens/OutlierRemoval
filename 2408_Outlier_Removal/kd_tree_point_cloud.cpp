@@ -162,7 +162,8 @@ void Kd_Tree::_fnbd(int kd_tree_node_index, const Vec3f& query_point, float radi
 
     const Kd_Tree_Node& kd_tree_node = kd_tree_nodes[kd_tree_node_index];
     // If this is outlier, just return
-    if (outlier[kd_tree_node.unprojected_pixel_index]) return;
+    // It doesn't matter if it's MOVE or DEL, they don't deserve it
+    if (outlier[kd_tree_node.unprojected_pixel_index] > 0) return;
 
     const Vec3f& median = point_wc[kd_tree_node.unprojected_pixel_index];
 

@@ -384,20 +384,29 @@ void RGBD_Image_Filtering::compute_average_and_standard_deviation_of_average_dis
 
 std::vector<int> outlierIdx;
 void RGBD_Image_Filtering::determine_outlier_points() {
-    int n_outlier_points = 0; 
+    int n_outlier_points_del = 0, n_outlier_points_move = 0;
     for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index++) {
         if (unprojected_points.ave_distance[query_point_index] > unprojected_points.ave_of_ave_distances
             + config.std_dev_interval_factor * unprojected_points.std_dev_of_ave_distances) {
-            unprojected_points.outlier[query_point_index] = true;
+            unprojected_points.outlier[query_point_index] = outlierType::DEL;
             outlierIdx.push_back(query_point_index);
-            n_outlier_points++;
+            n_outlier_points_del++;
+        }
+        else if (unprojected_points.ave_distance[query_point_index] > unprojected_points.ave_of_ave_distances
+            + config.std_dev_lenient_value * unprojected_points.std_dev_of_ave_distances) {
+            unprojected_points.outlier[query_point_index] = outlierType::MOVE;
+            outlierIdx.push_back(query_point_index);
+            n_outlier_points_move++;
         }
         else
-            unprojected_points.outlier[query_point_index] = false;
+            unprojected_points.outlier[query_point_index] = outlierType::NONE;
     }
-    unprojected_points.n_outlier_points = n_outlier_points;
-    fprintf(stdout, "    [determine_outlier_points] %d outlier points found out of %d (%.2f%%) \n", n_outlier_points, 
-        unprojected_points.n_points, ((float)n_outlier_points / unprojected_points.n_points) * 100.0f);
+    unprojected_points.n_outlier_points = n_outlier_points_del + n_outlier_points_move;
+    fprintf(stdout, "    [determine_outlier_points] %d outlier points found out of %d (%.2f%%) \n",
+        unprojected_points.n_outlier_points, unprojected_points.n_points,
+        ((float)unprojected_points.n_outlier_points / unprojected_points.n_points) * 100.0f);
+    fprintf(stdout, "    %d points to delete, %d points to move\n",
+        n_outlier_points_del, n_outlier_points_move);
 }
 
 Vec3f calYUV(Vec3f rgb)
@@ -461,6 +470,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
     }
     fclose(fp);
 
+    // Unused
     /*if (config.output_outlier_points_obj) {
         sprintf(string_tmp, "%s.obj", filename);
         fp = fopen(string_tmp, "w");
@@ -477,18 +487,30 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         fclose(fp);
     }*/
 
-    // Since "outlier" is never set, only VALID points will exist
+    // Output everything, color-code outliers
     if (config.output_valid_points_obj) {
         sprintf(string_tmp, "%s_reverse.obj", filename);
         fp = fopen(string_tmp, "w");
         for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index++) {
-            if (!(unprojected_points.outlier[query_point_index] > 0)) {
+            switch (unprojected_points.outlier[query_point_index])
+            {
+            case outlierType::NONE:
                 fprintf(fp, "v %f %f %f %f %f %f\n", unprojected_points.point_wc[query_point_index][0],
                     unprojected_points.point_wc[query_point_index][1],
                     unprojected_points.point_wc[query_point_index][2],
                     unprojected_points.pixel_info[query_point_index].color[0],
                     unprojected_points.pixel_info[query_point_index].color[1],
                     unprojected_points.pixel_info[query_point_index].color[2]);
+            case outlierType::MOVE: // Yellow
+                fprintf(fp, "v %f %f %f %f %f %f\n", unprojected_points.point_wc[query_point_index][0],
+                    unprojected_points.point_wc[query_point_index][1],
+                    unprojected_points.point_wc[query_point_index][2],
+                    255.0f, 255.0f, 0.0f);
+            case outlierType::DEL: // Red
+                fprintf(fp, "v %f %f %f %f %f %f\n", unprojected_points.point_wc[query_point_index][0],
+                    unprojected_points.point_wc[query_point_index][1],
+                    unprojected_points.point_wc[query_point_index][2],
+                    255.0f, 0.0f, 0.0f);
             }
         }
         fclose(fp);
@@ -514,7 +536,8 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             {
                 int idx = y * xLen + x;
                 uint8_t Y = 0;
-                if (!DISCARD_COLOR || !(unprojected_points.outlier[idx] > 0)) // Not outlier
+                // Discard only if outlier == 2 (DEL)
+                if (!DISCARD_COLOR || !(unprojected_points.outlier[idx] > 1)) // Not outlier
                 {
                     Vec3f yuv = calYUV(unprojected_points.pixel_info[idx].color);
                     Y = (uint8_t)yuv[0];
@@ -531,7 +554,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             {
                 int idx = y * 2 * xLen + x * 2;
                 uint8_t U = 0;
-                if (!DISCARD_COLOR || !(unprojected_points.outlier[idx] > 0)) // Not outlier
+                if (!DISCARD_COLOR || !(unprojected_points.outlier[idx] > 1)) // Not outlier
                 {
                     Vec3f yuv = calYUV(unprojected_points.pixel_info[idx].color);
                     U = (uint8_t)(yuv[1] + 128.5);
@@ -547,7 +570,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
             {
                 int idx = y * 2 * xLen + x * 2;
                 uint8_t V = 0;
-                if (!DISCARD_COLOR || !(unprojected_points.outlier[idx] > 0)) // Not outlier
+                if (!DISCARD_COLOR || !(unprojected_points.outlier[idx] > 1)) // Not outlier
                 {
                     Vec3f yuv = calYUV(unprojected_points.pixel_info[idx].color);
                     V = (uint8_t)(yuv[2] + 128.5);
@@ -581,7 +604,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
                 int idx = y * xLen + x;
                 uint16_t Y = 0;
 #if OUTLIER_REMOVAL
-                if (!(unprojected_points.outlier[idx] > 0))
+                if (!(unprojected_points.outlier[idx] > 1))
 #endif
                 {
                     TYP depth = calDepth(unprojected_points.point_wc[idx], camNo);
@@ -697,7 +720,8 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
 {
     for (int query_point_index = tIndex; query_point_index < unprojected_points.n_points; query_point_index += THREAD_CNT_MLS)
     {
-        if (unprojected_points.outlier[query_point_index] > 0) continue;
+        // Only do it for outlier type 1 - MOVE
+        if (unprojected_points.outlier[query_point_index] != 1) continue;
 
         // 0. Get search radius based on curvature & CV
         float normCurv = unprojected_points.curvature[query_point_index];
@@ -848,7 +872,7 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         // 1. Get nearest points using kd-tree
         // Reuse the mechanic from MLS
         Vec3f poi = unprojected_points.point_wc[query_point_index];
-        if (unprojected_points.outlier[query_point_index] > 0) continue;
+        if (unprojected_points.outlier[query_point_index] != 1) continue;
         std::vector<int> neighbors = findNearestbyDist(poi, searchRad * searchRad);
 
         // 2. Calculate the points' variance of color
