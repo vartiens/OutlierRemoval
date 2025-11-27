@@ -688,6 +688,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
     fil.close();
 
     // DEBUG: Print the radii
+#if !CV_CURV_TEST
     std::cout << "    Output radii to yuv..." << std::endl;
     if (!CreateDirectoryA(rad.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
     {
@@ -719,6 +720,33 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
     fil.close();
 #endif
 
+#if CV_CURV_TEST
+    // For testing - CV vs curve
+    sprintf(string_tmp, "%s\\v%s_CVvsCURV_1920x1080_yuv420p16le.yuv", c.c_str(), n);
+    fil.open(string_tmp, std::ios::app | std::ios::binary);
+
+    // Only curv > CV points
+    for (int y = 0; y < yLen; y++)
+    {
+        for (int x = 0; x < xLen; x++)
+        {
+            int idx = y * xLen + x;
+            uint16_t Y;
+            if (unprojected_points.colorVar[idx] < unprojected_points.curvature[idx])
+                Y = tmp;
+            else
+                Y = 0;
+            fil.write(reinterpret_cast<const char*>(&Y), sizeof(uint16_t));
+        }
+    }
+
+    // 2. Write remaining values (all 32768)
+    for (int i = 0; i < datSize / 2; i++)
+        fil.write(reinterpret_cast<const char*>(&tmp), sizeof(uint16_t));
+    fil.close();
+#endif
+#endif
+
 }
 
 float maxCurv, minCurv, maxCV, minCV;
@@ -735,6 +763,11 @@ void RGBD_Image_Filtering::applyMLS()
     maxCV = log10(maxCV + 1);
     minCV = log10(minCV + 1);
     fprintf(stdout, "    [MLS] log(CV): %f ~ %f\n    ", minCV, maxCV);
+
+    // Apply log on min & max CV values
+    maxCurv = sqrt(maxCurv);
+    minCurv = sqrt(minCurv);
+    fprintf(stdout, "    [MLS] sqrt(curve): %f ~ %f\n    ", minCurv, maxCurv);
 
     std::vector<std::thread> threads;
     for (int i = 0; i < THREAD_CNT_MLS; i++)
@@ -767,7 +800,9 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
     for (int query_point_index = tIndex; query_point_index < unprojected_points.n_points; query_point_index += THREAD_CNT_MLS)
     {
         // Only do it for outlier type 1 - MOVE
+#if !CV_CURV_TEST
         if (unprojected_points.outlier[query_point_index] != 1) continue;
+#endif
 
         // 0. Get search radius based on curvature & CV
         float normCurv = unprojected_points.curvature[query_point_index];
@@ -776,6 +811,9 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
 
         // Apply log transform for CV - address outlier (too large)
         normCV = log10(normCV + 1);
+
+        // Apply sqrt for curv - address outlier (too large)
+        normCurv = sqrt(normCurv);
 
         // If curvature is NaN, just apply CV only
         if (!isnan(normCurv))
@@ -791,7 +829,9 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
         // DEBUG: Set weights to normalized version
         unprojected_points.curvature[query_point_index] = isnan(normCurv) ? 0.0f : normCurv;
         unprojected_points.colorVar[query_point_index] = normCV;
-        //continue; // FOR CV & CURVATURE TESTING
+#if CV_CURV_TEST
+        continue; // FOR CV & CURVATURE TESTING
+#endif
 
         // Fast increase if closer to 0, slow increase otherwise
         // Linear: just use normScore
@@ -919,9 +959,11 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         // 1. Get nearest points using kd-tree
         // Reuse the mechanic from MLS
         Vec3f poi = unprojected_points.point_wc[query_point_index];
+#if !CV_CURV_TEST
         if (unprojected_points.outlier[query_point_index] != 1) continue;
+#endif
 
-        // NOTE: This only finds non-outliers (index 0)
+        // NOTE: This only finds non-DEL (index 0 & 1)
         std::vector<int> neighbors = findNearestbyDist(poi, searchRad * searchRad);
 
         // 2. Calculate the points' variance of color
@@ -983,10 +1025,11 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         Eigen::Vector3f curvVec = eigenSolver.eigenvalues();
         float curv = curvVec[0] / (curvVec.sum());
         
+        // Fallback
+        if (curv < 0.00001f) curv = 0.0f;
         if (isnan(variance))
-        {
             variance = 0; // What?
-        }
+
 
         // 4. Save curvature & CV
         // NaN checking will be done while calculating score
