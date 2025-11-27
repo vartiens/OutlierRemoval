@@ -15,6 +15,7 @@ void Unprojected_Points::reset() {
     outlier.clear();
     curvature.clear();
     colorVar.clear();
+    radius.clear();
 }
 
 void Unprojected_Points::readCameras(char* filename)
@@ -437,6 +438,9 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
     std::string d = std::string(config.output_file_directory) + "\\depth";
     std::string c = std::string(config.output_file_directory) + "\\curve";
     std::string cv = std::string(config.output_file_directory) + "\\CV";
+    std::string csv = std::string(config.output_file_directory) + "\\csv";
+    std::string rad = std::string(config.output_file_directory) + "\\radius";
+    //std::string obj = std::string(config.output_file_directory) + "\\obj";
     char n[3];
 
     // Create output directory
@@ -455,8 +459,13 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         strcat(fnDepth, string_tmp);
     }
     
+    if (!CreateDirectoryA(csv.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
+    {
+        std::cout << "Failed to create output directory for csv files" << std::endl;
+        return;
+    }
     FILE* fp;
-    sprintf(string_tmp, "%s.csv", filename);
+    sprintf(string_tmp, "%s\\outlier_list_%05d.csv", csv.c_str(), frame_id);
     fp = fopen(string_tmp, "w");
     fprintf(fp, "F,C,X,Y,dist,%d\n", unprojected_points.n_outlier_points);
     for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index++) {
@@ -489,7 +498,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
 
     // Output everything, color-code outliers
     if (config.output_valid_points_obj) {
-        sprintf(string_tmp, "%s_reverse.obj", filename);
+        sprintf(string_tmp, "%s_color_coded.obj", filename);
         fp = fopen(string_tmp, "w");
         for (int query_point_index = 0; query_point_index < unprojected_points.n_points; query_point_index++) {
             switch (unprojected_points.outlier[query_point_index])
@@ -501,16 +510,19 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
                     unprojected_points.pixel_info[query_point_index].color[0],
                     unprojected_points.pixel_info[query_point_index].color[1],
                     unprojected_points.pixel_info[query_point_index].color[2]);
+                break;
             case outlierType::MOVE: // Yellow
                 fprintf(fp, "v %f %f %f %f %f %f\n", unprojected_points.point_wc[query_point_index][0],
                     unprojected_points.point_wc[query_point_index][1],
                     unprojected_points.point_wc[query_point_index][2],
                     255.0f, 255.0f, 0.0f);
+                break;
             case outlierType::DEL: // Red
                 fprintf(fp, "v %f %f %f %f %f %f\n", unprojected_points.point_wc[query_point_index][0],
                     unprojected_points.point_wc[query_point_index][1],
                     unprojected_points.point_wc[query_point_index][2],
                     255.0f, 0.0f, 0.0f);
+                break;
             }
         }
         fclose(fp);
@@ -521,7 +533,7 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
         std::cout << "    Output survivors' textures to yuv..." << std::endl;
         if (!CreateDirectoryA(t.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
         {
-            std::cout << "Failed to create output directory for depths" << std::endl;
+            std::cout << "Failed to create output directory for textures" << std::endl;
             return;
         }
 
@@ -674,6 +686,37 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
     for (int i = 0; i < datSize / 2; i++)
         fil.write(reinterpret_cast<const char*>(&tmp), sizeof(uint16_t));
     fil.close();
+
+    // DEBUG: Print the radii
+    std::cout << "    Output radii to yuv..." << std::endl;
+    if (!CreateDirectoryA(rad.c_str(), NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
+    {
+        std::cout << "Failed to create output directory for radius" << std::endl;
+        return;
+    }
+
+    sprintf(string_tmp, "%s\\v%s_radius_1920x1080_yuv420p16le.yuv", rad.c_str(), n);
+    fil.open(string_tmp, std::ios::app | std::ios::binary);
+
+    // Write Y: 32768 * radius(actually normScore)
+    for (int y = 0; y < yLen; y++)
+    {
+        for (int x = 0; x < xLen; x++)
+        {
+            int idx = y * xLen + x;
+            uint16_t Y;
+            if (unprojected_points.radius[idx] < 0)
+                Y = 0; // If radius is N/A - print as black
+            else
+                Y = static_cast<uint16_t>(unprojected_points.radius[idx] * 16384 + 16384); // At least 0.5
+            fil.write(reinterpret_cast<const char*>(&Y), sizeof(uint16_t));
+        }
+    }
+
+    // 2. Write remaining values (all 32768)
+    for (int i = 0; i < datSize / 2; i++)
+        fil.write(reinterpret_cast<const char*>(&tmp), sizeof(uint16_t));
+    fil.close();
 #endif
 
 }
@@ -684,6 +727,9 @@ std::vector<mlsResult> resultsMLS[THREAD_CNT_MLS];
 void RGBD_Image_Filtering::applyMLS()
 {
     fprintf(stdout, "    [MLS] Begin\n");
+
+    for (int i = 0; i < datSize; i++)
+        unprojected_points.radius.push_back(-1); // Gonna put this here, cause why not
 
     // Apply log on min & max CV values
     maxCV = log10(maxCV + 1);
@@ -736,8 +782,8 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
         {
             normCurv = (normCurv - minCurv) / (maxCurv - minCurv);
             normCV = (normCV - minCV) / (maxCV - minCV);
-            //normScore = std::max(normCurv, normCV);
-            normScore = (normCV - minCV) / (maxCV - minCV); // Disable Curvature for now
+            normScore = std::max(normCurv, normCV);
+            //normScore = (normCV - minCV) / (maxCV - minCV); // Disable Curvature for now
         }
         else
             normScore = (normCV - minCV) / (maxCV - minCV);
@@ -753,6 +799,7 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
         //normScore = pow(normScore, 1.0 / 2.0);
         // Map it in reverse
         float searchRad = config.mlsRadMax - normScore * (config.mlsRadMax - config.mlsRadMin);
+        unprojected_points.radius[query_point_index] = normScore;
 
         // 1. Find neighbors from set distance
         Vec3f poi = unprojected_points.point_wc[query_point_index];
@@ -873,6 +920,8 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         // Reuse the mechanic from MLS
         Vec3f poi = unprojected_points.point_wc[query_point_index];
         if (unprojected_points.outlier[query_point_index] != 1) continue;
+
+        // NOTE: This only finds non-outliers (index 0)
         std::vector<int> neighbors = findNearestbyDist(poi, searchRad * searchRad);
 
         // 2. Calculate the points' variance of color
@@ -1024,8 +1073,7 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     calRadiusWeights();
     CHECK_TIME_END(_start, _end, _freq, time_weights);
 
-    // Apply MLS for all pixels
-    // Except outliers
+    // Apply MLS for outliers type 1 - MOVE
     CHECK_TIME_START(_start, _freq);
     applyMLS();
     CHECK_TIME_END(_start, _end, _freq, time_mls);
@@ -1071,5 +1119,10 @@ int RGBD_Image_Filtering::process_rgbd_image_filtering() {
         process_each_frame(frame_id);
     }
     fprintf(stdout, "[process_rgbd_image_filtering] finished\n");
+
+    // Auto-copy AtlasGen to output folder
+    // Auto run not working FUCK
+    std::string cmd = "copy C:\\Users\\grpicasso\\Documents\\MIV\\MasterThesis\\mlsOutput\\AtlasGen.bat " + (std::string)config.output_file_directory;
+    system(cmd.c_str());
     return 1;
 }

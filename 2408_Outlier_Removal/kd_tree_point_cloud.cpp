@@ -125,6 +125,7 @@ void Kd_Tree::_build_kd_tree(int* indices, int n_points, int axis) {
 void Kd_Tree::_find_k_nearest_pixels(int kd_tree_node_index, const Vec3f& query_point, int k,
     MaxHeap& max_heap) const {
     if (kd_tree_node_index == -1 || kd_tree_node_index >= kd_tree_nodes.size()) return;
+    if (k <= 0) return;
 
     const Kd_Tree_Node& kd_tree_node = kd_tree_nodes[kd_tree_node_index];
 
@@ -161,9 +162,9 @@ void Kd_Tree::_fnbd(int kd_tree_node_index, const Vec3f& query_point, float radi
     if (kd_tree_node_index == -1 || kd_tree_node_index >= kd_tree_nodes.size()) return;
 
     const Kd_Tree_Node& kd_tree_node = kd_tree_nodes[kd_tree_node_index];
-    // If this is outlier, just return
+    // If this is outlier(DEL), just return
     // It doesn't matter if it's MOVE or DEL, they don't deserve it
-    if (outlier[kd_tree_node.unprojected_pixel_index] > 0) return;
+    if (outlier[kd_tree_node.unprojected_pixel_index] > 1) return;
 
     const Vec3f& median = point_wc[kd_tree_node.unprojected_pixel_index];
 

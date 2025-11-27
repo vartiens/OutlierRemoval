@@ -135,6 +135,7 @@ struct Unprojected_Points {
     float ave_of_ave_distances, std_dev_of_ave_distances;
     std::vector<Vec3f> point_wc; // unprojected vertices
     std::vector<Pixel_Info> pixel_info; // input information
+    std::vector<float> radius; // For checking MLS radius
     //std::vector<float> colorVariance;
     //std::vector<float> curvature;
     std::vector<float> curvature, colorVar;
