@@ -5,6 +5,7 @@
 #include "json/json.h"
 
 Cameras cameras[21];
+float maxCurv, minCurv, maxCV, minCV;
 
 void Unprojected_Points::reset() {
     n_points = n_outlier_points = 0;
@@ -747,9 +748,13 @@ void RGBD_Image_Filtering::dump_outlier_points(int frame_id, std::vector<int>& r
 #endif
 #endif
 
-}
+    // Output datas
+    std::string wdName = std::string(config.output_file_directory) + "\\WeightData_" + std::to_string(frame_id) + ".csv";
+    std::ofstream weightDatas(wdName, std::ios::app);
+    // Datas: Cam #, Min/Max CV, Min/Max Curve
+    weightDatas << n << "," << pow(10, minCV) - 1 << "," << pow(10, maxCV) - 1 << "," << minCurv * minCurv << "," << maxCurv * maxCurv << std::endl;
 
-float maxCurv, minCurv, maxCV, minCV;
+}
 
 std::vector<mlsResult> resultsMLS[THREAD_CNT_MLS];
 void RGBD_Image_Filtering::applyMLS()
@@ -1113,12 +1118,16 @@ int RGBD_Image_Filtering::process_each_run(int frame_id, std::vector<int>& ref_i
     // Must be done after outlier removal
     // Except outliers
     CHECK_TIME_START(_start, _freq);
+#if DO_MLS
     calRadiusWeights();
+#endif
     CHECK_TIME_END(_start, _end, _freq, time_weights);
 
     // Apply MLS for outliers type 1 - MOVE
     CHECK_TIME_START(_start, _freq);
+#if DO_MLS
     applyMLS();
+#endif
     CHECK_TIME_END(_start, _end, _freq, time_mls);
 
     float tmp_flt;
@@ -1167,5 +1176,11 @@ int RGBD_Image_Filtering::process_rgbd_image_filtering() {
     // Auto run not working FUCK
     std::string cmd = "copy C:\\Users\\grpicasso\\Documents\\MIV\\MasterThesis\\mlsOutput\\AtlasGen.bat " + (std::string)config.output_file_directory;
     system(cmd.c_str());
+
+    // Output params to folder
+    std::ofstream params(std::string(config.output_file_directory) + "\\params.txt", std::ios::app);
+    params << "PtsToFind: " << config.n_nearest_points_to_find << "\nThreshold #1: " << config.std_dev_interval_factor << "\nThreshold #2: " << config.std_dev_lenient_value
+        << "\nCVSearchRad: " << config.mlsDist << "\nMaxMLSRad: " << config.mlsRadMax << "\nMinMLSRad: " << config.mlsRadMin << std::endl;
+    params.close();
     return 1;
 }

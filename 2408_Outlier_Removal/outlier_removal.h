@@ -18,6 +18,7 @@
 #define TYP double // For testing
 #define OUTLIER_REMOVAL true // Only if removal is needed
 #define OUTPUT_WEIGHTS true // When CV & curve yuv files are needed
+#define DO_MLS true // False to do outlier removal only
 #define CV_CURV_TEST false
 //#define CURV_CUT_THRESHOLD 1.0
 
