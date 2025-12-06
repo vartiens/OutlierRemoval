@@ -806,7 +806,7 @@ void RGBD_Image_Filtering::MajorLeagueSoccer(int tIndex)
     {
         // Only do it for outlier type 1 - MOVE
 #if !CV_CURV_TEST
-        if (unprojected_points.outlier[query_point_index] != 1) continue;
+        if (unprojected_points.outlier[query_point_index] > 1) continue;
 #endif
 
         // 0. Get search radius based on curvature & CV
@@ -965,7 +965,7 @@ void RGBD_Image_Filtering::CVThreads(int tIndex)
         // Reuse the mechanic from MLS
         Vec3f poi = unprojected_points.point_wc[query_point_index];
 #if !CV_CURV_TEST
-        if (unprojected_points.outlier[query_point_index] != 1) continue;
+        //if (unprojected_points.outlier[query_point_index] != 1) continue;
 #endif
 
         // NOTE: This only finds non-DEL (index 0 & 1)
@@ -1178,7 +1178,7 @@ int RGBD_Image_Filtering::process_rgbd_image_filtering() {
     system(cmd.c_str());
 
     // Output params to folder
-    std::ofstream params(std::string(config.output_file_directory) + "\\params.txt", std::ios::app);
+    std::ofstream params(std::string(config.output_file_directory) + "\\params.txt");
     params << "PtsToFind: " << config.n_nearest_points_to_find << "\nThreshold #1: " << config.std_dev_interval_factor << "\nThreshold #2: " << config.std_dev_lenient_value
         << "\nCVSearchRad: " << config.mlsDist << "\nMaxMLSRad: " << config.mlsRadMax << "\nMinMLSRad: " << config.mlsRadMin << std::endl;
     params.close();

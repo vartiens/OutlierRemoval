@@ -21,6 +21,8 @@ typedef enum outlierType {
     NONE = 0, MOVE = 1, DEL = 2
 };
 
+#define SIZELIMIT 10000
+
 #define DO_SELECT_FOR_PERFORMANCE 1
 class Kd_Tree {
 private:

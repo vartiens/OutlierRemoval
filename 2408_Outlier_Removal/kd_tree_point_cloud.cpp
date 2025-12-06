@@ -165,6 +165,7 @@ void Kd_Tree::_fnbd(int kd_tree_node_index, const Vec3f& query_point, float radi
     // If this is outlier(DEL), just return
     // It doesn't matter if it's MOVE or DEL, they don't deserve it
     if (outlier[kd_tree_node.unprojected_pixel_index] > 1) return;
+    if (max_heap.size() > SIZELIMIT) return; // Time limit
 
     const Vec3f& median = point_wc[kd_tree_node.unprojected_pixel_index];
 
