@@ -17,11 +17,18 @@ struct Kd_Tree_Node {
     Kd_Tree_Node() : partitioning_axis(-1), unprojected_pixel_index(-1), left_child_index(-1), right_child_index(-1) {}
 };
 
+typedef enum outlierType {
+    NONE = 0, MOVE = 1, DEL = 2
+};
+
+#define SIZELIMIT 10000
+
 #define DO_SELECT_FOR_PERFORMANCE 1
 class Kd_Tree {
 private:
     std::vector<Kd_Tree_Node> kd_tree_nodes;
     std::vector<Vec3f> point_wc;   
+    std::vector<outlierType> outlier;
     int n_points;
 
     using MaxHeap = std::priority_queue<std::pair<float, int>>;
@@ -39,6 +46,7 @@ public:
 
     void reset_kd_tree();
     void set_unprojected_points(const std::vector<Vec3f>& point_wc, int n_pixels);
+    void setOutlier(const std::vector<outlierType>& outlier);
     void build_kd_tree();
     std::vector<int> find_k_nearest_pixels(const Vec3f& query_point, int k, float& max_distance2) const;
     std::vector<int> findNearestbyDist(const Vec3f& query_point, float radius) const;
